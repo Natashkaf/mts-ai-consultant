@@ -122,3 +122,10 @@ def test_api_lead_detail_and_list(api):
     assert len(detail["messages"]) == 2
     assert len(client.get("/leads").json()) == 1
     assert client.get("/leads/999").status_code == 404
+
+
+def test_phone_variants():
+    assert normalize_phone("79001234567") == "+79001234567"
+    assert normalize_phone("+8 900 123-45-67") == "+79001234567"
+    assert normalize_phone("+81 3 1234 5678") == "+81312345678"
+    assert normalize_phone("+49 151 1234 5678") == "+4915112345678"
