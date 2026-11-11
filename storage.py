@@ -52,12 +52,16 @@ def _cut(text: str, limit: int) -> str:
 def normalize_phone(phone: str) -> str:
     raw = (phone or "").strip()
     digits = re.sub(r"\D", "", raw)
+    if raw.startswith("+"):
+        if len(digits) == 11 and digits.startswith("89"):
+            digits = "7" + digits[1:]
+        if 10 <= len(digits) <= 15:
+            return "+" + digits
+        raise ValueError("Некорректный телефон")
     if len(digits) == 11 and digits[0] in "78":
         return "+7" + digits[1:]
     if len(digits) == 10:
         return "+7" + digits
-    if raw.startswith("+") and 10 <= len(digits) <= 15:
-        return "+" + digits
     raise ValueError("Некорректный телефон")
 
 
