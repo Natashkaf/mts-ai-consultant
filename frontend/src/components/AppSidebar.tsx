@@ -1,0 +1,143 @@
+import { useEffect, useRef, type ReactNode } from "react";
+
+interface AppSidebarProps {
+  compact: boolean;
+  collapsed: boolean;
+  open: boolean;
+  onToggle: () => void;
+  onClose: () => void;
+  onNewChat: () => void;
+}
+
+interface NavItem {
+  id: string;
+  label: string;
+  icon: ReactNode;
+  current?: boolean;
+}
+
+const stroke = {
+  stroke: "currentColor",
+  strokeWidth: 2,
+  strokeLinecap: "round",
+  strokeLinejoin: "round",
+} as const;
+
+function Icon({ children }: { children: ReactNode }) {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      {children}
+    </svg>
+  );
+}
+
+const NAV_ITEMS: NavItem[] = [
+  {
+    id: "assistant",
+    label: "Ассистент",
+    current: true,
+    icon: (
+      <Icon>
+        <path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-8l-5 4v-4H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z" {...stroke} />
+      </Icon>
+    ),
+  },
+  {
+    id: "history",
+    label: "История",
+    icon: (
+      <Icon>
+        <circle cx="12" cy="12" r="9" {...stroke} />
+        <path d="M12 7v5l3 2" {...stroke} />
+      </Icon>
+    ),
+  },
+];
+
+export default function AppSidebar({ compact, collapsed, open, onToggle, onClose, onNewChat }: AppSidebarProps) {
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const iconOnly = !compact && collapsed;
+  const hidden = compact && !open;
+  const toggleLabel = collapsed ? "Развернуть боковую панель" : "Свернуть боковую панель";
+
+  useEffect(() => {
+    if (compact && open) closeRef.current?.focus();
+  }, [compact, open]);
+
+  return (
+    <aside
+      className="assistant-sidebar"
+      data-collapsed={iconOnly}
+      data-open={compact ? open : undefined}
+      role={compact ? "dialog" : undefined}
+      aria-modal={compact && open ? true : undefined}
+      aria-label="Боковая панель"
+      inert={hidden}
+    >
+      <div className="assistant-sidebar-head">
+        {compact ? (
+          <>
+            <span className="assistant-sidebar-title">Меню</span>
+            <button
+              ref={closeRef}
+              type="button"
+              className="assistant-sidebar-toggle"
+              aria-label="Закрыть меню"
+              onClick={onClose}
+            >
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M6 6l12 12M18 6L6 18" {...stroke} />
+              </svg>
+            </button>
+          </>
+        ) : (
+          <>
+            <button
+              type="button"
+              className="assistant-sidebar-toggle"
+              aria-expanded={!collapsed}
+              aria-label={toggleLabel}
+              title={toggleLabel}
+              onClick={onToggle}
+            >
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M11 7l-5 5 5 5M18 7l-5 5 5 5" {...stroke} />
+              </svg>
+            </button>
+            <span className="assistant-sidebar-title">Меню</span>
+          </>
+        )}
+      </div>
+
+      <button
+        type="button"
+        className="assistant-sidebar-new"
+        title={iconOnly ? "Новый чат" : undefined}
+        onClick={onNewChat}
+      >
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M12 5v14M5 12h14" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+        </svg>
+        <span className="assistant-sidebar-label">Новый чат</span>
+      </button>
+
+      <nav aria-label="Основная навигация">
+        <ul className="assistant-sidebar-list">
+          {NAV_ITEMS.map((item) => (
+            <li key={item.id}>
+              <button
+                type="button"
+                className="assistant-sidebar-item"
+                aria-current={item.current ? "page" : undefined}
+                title={iconOnly ? item.label : undefined}
+              >
+                {item.icon}
+                <span className="assistant-sidebar-label">{item.label}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </nav>
+    </aside>
+  );
+}
