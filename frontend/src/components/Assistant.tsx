@@ -1,10 +1,12 @@
 import {
+  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
   useState,
   type FormEvent,
   type KeyboardEvent,
+  type MouseEvent,
 } from "react";
 import InputOrbs from "./InputOrbs";
 import { assistantProvider } from "../services/provider";
@@ -16,7 +18,9 @@ const AUTHOR: Record<ChatMessage["role"], string> = {
   assistant: "Ассистент МТС",
 };
 
-const SCROLL_BOTTOM_THRESHOLD = 24;
+const SCROLL_AT_BOTTOM_PX = 32;
+const SCROLL_AWAY_PX = 120;
+const AUTO_SCROLL_MS = 900;
 
 interface AssistantProps {
   provider?: AssistantProvider;
@@ -31,38 +35,22 @@ export default function Assistant({ provider = assistantProvider }: AssistantPro
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const composerRef = useRef<HTMLFormElement>(null);
   const isAtBottomRef = useRef(true);
+  const autoScrollingRef = useRef(false);
+  const autoScrollTimerRef = useRef(0);
 
   const started = messages.length > 0;
   const waiting = status === "waiting";
   const canSend = draft.trim().length > 0 && !waiting;
 
-  useEffect(() => {
+  const scrollToLatest = useCallback(() => {
     const el = historyRef.current;
     if (!el) return;
 
-    const handleScroll = () => {
-      const distanceFromBottom =
-        el.scrollHeight - el.scrollTop - el.clientHeight;
-
-      const awayFromBottom =
-        el.scrollHeight > el.clientHeight &&
-        distanceFromBottom > SCROLL_BOTTOM_THRESHOLD;
-
-      isAtBottomRef.current = !awayFromBottom;
-      setShowScrollToBottom(started && awayFromBottom);
-    };
-
-    el.addEventListener("scroll", handleScroll, { passive: true });
-    handleScroll();
-
-    return () => {
-      el.removeEventListener("scroll", handleScroll);
-    };
-  }, [started]);
-
-  useEffect(() => {
-    const el = historyRef.current;
-    if (!el || !isAtBottomRef.current) return;
+    autoScrollingRef.current = true;
+    window.clearTimeout(autoScrollTimerRef.current);
+    autoScrollTimerRef.current = window.setTimeout(() => {
+      autoScrollingRef.current = false;
+    }, AUTO_SCROLL_MS);
 
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -70,7 +58,52 @@ export default function Assistant({ provider = assistantProvider }: AssistantPro
       top: el.scrollHeight,
       behavior: reduce ? "auto" : "smooth",
     });
-  }, [messages, status]);
+  }, []);
+
+  useEffect(() => {
+    const el = historyRef.current;
+    if (!el) return;
+
+    const update = () => {
+      const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+
+      let away = !isAtBottomRef.current;
+      if (distanceFromBottom <= SCROLL_AT_BOTTOM_PX) away = false;
+      else if (distanceFromBottom > SCROLL_AWAY_PX && !autoScrollingRef.current) away = true;
+
+      isAtBottomRef.current = !away;
+      setShowScrollToBottom(away);
+    };
+
+    const userTakesOver = () => {
+      autoScrollingRef.current = false;
+    };
+
+    el.addEventListener("scroll", update, { passive: true });
+    el.addEventListener("wheel", userTakesOver, { passive: true });
+    el.addEventListener("touchstart", userTakesOver, { passive: true });
+    el.addEventListener("pointerdown", userTakesOver, { passive: true });
+    el.addEventListener("keydown", userTakesOver);
+
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    update();
+
+    return () => {
+      el.removeEventListener("scroll", update);
+      el.removeEventListener("wheel", userTakesOver);
+      el.removeEventListener("touchstart", userTakesOver);
+      el.removeEventListener("pointerdown", userTakesOver);
+      el.removeEventListener("keydown", userTakesOver);
+      observer.disconnect();
+      window.clearTimeout(autoScrollTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isAtBottomRef.current) return;
+    scrollToLatest();
+  }, [messages, status, scrollToLatest]);
 
   useLayoutEffect(() => {
     const el = inputRef.current;
@@ -87,18 +120,9 @@ export default function Assistant({ provider = assistantProvider }: AssistantPro
     }
   };
 
-  const scrollToBottom = () => {
-    const el = historyRef.current;
-    if (!el) return;
-
-    isAtBottomRef.current = true;
-
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-    el.scrollTo({
-      top: el.scrollHeight,
-      behavior: reduce ? "auto" : "smooth",
-    });
+  const handleScrollToBottomClick = (event: MouseEvent<HTMLButtonElement>) => {
+    if (event.detail === 0) inputRef.current?.focus({ preventScroll: true });
+    scrollToLatest();
   };
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -169,7 +193,7 @@ export default function Assistant({ provider = assistantProvider }: AssistantPro
             aria-hidden={!showScrollToBottom}
             tabIndex={showScrollToBottom ? 0 : -1}
             disabled={!showScrollToBottom}
-            onClick={scrollToBottom}
+            onClick={handleScrollToBottomClick}
           >
             <svg
               width="18"

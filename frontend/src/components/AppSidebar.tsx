@@ -14,6 +14,7 @@ interface NavItem {
   label: string;
   icon: ReactNode;
   current?: boolean;
+  essential?: boolean;
 }
 
 const stroke = {
@@ -45,6 +46,7 @@ const NAV_ITEMS: NavItem[] = [
   {
     id: "history",
     label: "История",
+    essential: true,
     icon: (
       <Icon>
         <circle cx="12" cy="12" r="9" {...stroke} />
@@ -94,14 +96,15 @@ export default function AppSidebar({ compact, collapsed, open, onToggle, onClose
           <>
             <button
               type="button"
-              className="assistant-sidebar-toggle"
+              className="assistant-sidebar-toggle assistant-sidebar-toggle--desktop"
               aria-expanded={!collapsed}
               aria-label={toggleLabel}
               title={toggleLabel}
               onClick={onToggle}
             >
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <path d="M11 7l-5 5 5 5M18 7l-5 5 5 5" {...stroke} />
+                <rect x="3" y="5" width="18" height="14" rx="4" {...stroke} />
+                <path d="M9 7.5v9" {...stroke} />
               </svg>
             </button>
             <span className="assistant-sidebar-title">Меню</span>
@@ -124,7 +127,7 @@ export default function AppSidebar({ compact, collapsed, open, onToggle, onClose
       <nav aria-label="Основная навигация">
         <ul className="assistant-sidebar-list">
           {NAV_ITEMS.map((item) => (
-            <li key={item.id}>
+            <li key={item.id} className="assistant-sidebar-entry" data-essential={item.essential === true}>
               <button
                 type="button"
                 className="assistant-sidebar-item"
