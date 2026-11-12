@@ -102,9 +102,17 @@ export default function AppSidebar({ compact, collapsed, open, onToggle, onClose
               title={toggleLabel}
               onClick={onToggle}
             >
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <svg
+                className="assistant-sidebar-toggle-icon"
+                data-expanded={!collapsed}
+                width="22"
+                height="22"
+                viewBox="0 0 24 24"
+                fill="none"
+                aria-hidden="true"
+              >
                 <rect x="3" y="5" width="18" height="14" rx="4" {...stroke} />
-                <path d="M9 7.5v9" {...stroke} />
+                <rect className="assistant-sidebar-toggle-panel" x="9.3" y="7.3" width="2" height="9.5" rx="1" fill="currentColor"/>
               </svg>
             </button>
             <span className="assistant-sidebar-title">Меню</span>

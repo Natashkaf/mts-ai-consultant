@@ -667,21 +667,19 @@ button:focus-visible {
   position: relative;
 }
 
-.assistant-sidebar-toggle--desktop {
-  position: absolute;
-  top: 0;
-  left: 0;
-  transform: translateX(calc(var(--assistant-sidebar-width) - var(--assistant-sidebar-rail)));
-  transition: transform 0.3s var(--assistant-ease), background-color 0.2s var(--assistant-ease), color 0.2s var(--assistant-ease);
+.assistant-sidebar-toggle-icon {
+  display: block;
 }
 
-.assistant-sidebar[data-collapsed="true"] .assistant-sidebar-toggle--desktop {
-  transform: translateX(0);
+.assistant-sidebar-toggle-panel {
+  transform-box: fill-box;
+  transform-origin: right center;
+  transform: scaleX(1);
+  transition: transform 0.3s var(--assistant-ease);
 }
 
-.assistant-sidebar-toggle--desktop + .assistant-sidebar-title {
-  padding-left: var(--assistant-sidebar-inset);
-  pointer-events: none;
+.assistant-sidebar-toggle-icon[data-expanded="true"] .assistant-sidebar-toggle-panel {
+  transform: scaleX(2.75);
 }
 
 .assistant-sidebar-new {
