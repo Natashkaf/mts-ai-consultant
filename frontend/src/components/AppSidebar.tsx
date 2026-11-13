@@ -7,6 +7,7 @@ interface AppSidebarProps {
   onToggle: () => void;
   onClose: () => void;
   onNewChat: () => void;
+  onOpenSettings: () => void;
 }
 
 interface NavItem {
@@ -15,6 +16,7 @@ interface NavItem {
   icon: ReactNode;
   current?: boolean;
   essential?: boolean;
+  action?: "settings";
 }
 
 const stroke = {
@@ -54,9 +56,21 @@ const NAV_ITEMS: NavItem[] = [
       </Icon>
     ),
   },
+  {
+    id: "settings",
+    label: "Настройки",
+    action: "settings",
+    icon: (
+      <Icon>
+        <path d="M4 7h8M20 7h-2M4 17h2M20 17h-8" {...stroke} />
+        <circle cx="15" cy="7" r="2.5" {...stroke} />
+        <circle cx="9" cy="17" r="2.5" {...stroke} />
+      </Icon>
+    ),
+  },
 ];
 
-export default function AppSidebar({ compact, collapsed, open, onToggle, onClose, onNewChat }: AppSidebarProps) {
+export default function AppSidebar({ compact, collapsed, open, onToggle, onClose, onNewChat, onOpenSettings }: AppSidebarProps) {
   const closeRef = useRef<HTMLButtonElement>(null);
   const iconOnly = !compact && collapsed;
   const hidden = compact && !open;
@@ -140,6 +154,8 @@ export default function AppSidebar({ compact, collapsed, open, onToggle, onClose
                 type="button"
                 className="assistant-sidebar-item"
                 aria-current={item.current ? "page" : undefined}
+                aria-haspopup={item.action ? "dialog" : undefined}
+                onClick={item.action === "settings" ? onOpenSettings : undefined}
                 title={iconOnly ? item.label : undefined}
               >
                 {item.icon}

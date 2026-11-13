@@ -32,7 +32,7 @@ export function useAssistantChat(provider: AssistantProvider) {
         if (controller.signal.aborted) return;
         commit([
           ...messagesRef.current,
-          { id: `m-${++counterRef.current}`, role: "assistant", text },
+          { id: `m-${++counterRef.current}`, role: "assistant", text, sentAt: Date.now() },
         ]);
         setStatus("received");
       } catch {
@@ -51,7 +51,7 @@ export function useAssistantChat(provider: AssistantProvider) {
 
       const next: ChatMessage[] = [
         ...messagesRef.current,
-        { id: `m-${++counterRef.current}`, role: "user", text },
+        { id: `m-${++counterRef.current}`, role: "user", text, sentAt: Date.now() },
       ];
       commit(next);
       void request(next);

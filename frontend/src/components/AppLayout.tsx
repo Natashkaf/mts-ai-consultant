@@ -1,5 +1,7 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import AppSidebar from "./AppSidebar";
+import SettingsDialog from "./Settingsdialog";
+import { useTheme } from "../hooks/Usetheme";
 
 const COMPACT_QUERY = "(max-width: 768px)";
 
@@ -20,6 +22,8 @@ export default function AppLayout({ children }: { children: ReactNode }) {
   const [collapsed, setCollapsed] = useState(false); 
   const [drawerOpen, setDrawerOpen] = useState(false); 
   const [chatKey, setChatKey] = useState(0); 
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const { mode, setMode } = useTheme();
   const menuRef = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef(false);
   const open = compact && drawerOpen;
@@ -70,7 +74,12 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         onClose={closeDrawer}
         onNewChat={() => {
           setChatKey((key) => key + 1);
+          setSettingsOpen(false);
           closeDrawer();
+        }}
+        onOpenSettings={() => {
+          closeDrawer();
+          setSettingsOpen(true);
         }}
       />
       <div className="assistant-sidebar-scrim" data-visible={open} onClick={closeDrawer} aria-hidden="true" />
@@ -78,6 +87,14 @@ export default function AppLayout({ children }: { children: ReactNode }) {
       <div className="assistant-main" inert={open}>
         <Fragment key={chatKey}>{children}</Fragment>
       </div>
+
+      <SettingsDialog
+        open={settingsOpen}
+        compact={compact}
+        mode={mode}
+        onModeChange={setMode}
+        onClose={() => setSettingsOpen(false)}
+      />
     </div>
   );
 }

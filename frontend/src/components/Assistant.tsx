@@ -9,6 +9,7 @@ import {
   type MouseEvent,
 } from "react";
 import InputOrbs from "./InputOrbs";
+import AssistantMascot, { type MascotEmotion } from "./AssistantMascot";
 import { assistantProvider } from "../services/provider";
 import type { AssistantProvider, ChatMessage } from "../types/types";
 import { useAssistantChat } from "../hooks/useAssistantChat";
@@ -17,6 +18,21 @@ const AUTHOR: Record<ChatMessage["role"], string> = {
   user: "Вы",
   assistant: "Ассистент МТС",
 };
+
+const timeFormatter = new Intl.DateTimeFormat("ru-RU", {
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
+function AuthorRow({ emotion }: { emotion: MascotEmotion }) {
+  return (
+    <div className="assistant-message-author-row">
+      <AssistantMascot emotion={emotion} />
+      <span className="assistant-message-author">{AUTHOR.assistant}</span>
+    </div>
+  );
+}
 
 const SCROLL_AT_BOTTOM_PX = 32;
 const SCROLL_AWAY_PX = 120;
@@ -41,6 +57,11 @@ export default function Assistant({ provider = assistantProvider }: AssistantPro
   const started = messages.length > 0;
   const waiting = status === "waiting";
   const canSend = draft.trim().length > 0 && !waiting;
+
+  const latestMessage = messages[messages.length - 1];
+  const mascotMessageId = latestMessage?.role === "assistant" ? latestMessage.id : null;
+  const assistantReplyCount = messages.filter((message) => message.role === "assistant").length;
+  const replyEmotion: MascotEmotion = assistantReplyCount % 2 === 1 ? "idle" : "answering";
 
   const scrollToLatest = useCallback(() => {
     const el = historyRef.current;
@@ -152,8 +173,15 @@ export default function Assistant({ provider = assistantProvider }: AssistantPro
           {messages.map((message) => (
             <div key={message.id} className={`assistant-message assistant-message--${message.role}`}>
               <div className="assistant-message-content">
-                <span className="assistant-message-author">{AUTHOR[message.role]}</span>
+                {message.id === mascotMessageId ? (
+                  <AuthorRow emotion={replyEmotion} />
+                ) : (
+                  <span className="assistant-message-author">{AUTHOR[message.role]}</span>
+                )}
                 <div className="assistant-message-bubble">{message.text}</div>
+                <time className="assistant-message-time" dateTime={new Date(message.sentAt).toISOString()}>
+                  {timeFormatter.format(message.sentAt)}
+                </time>
               </div>
             </div>
           ))}
@@ -161,7 +189,7 @@ export default function Assistant({ provider = assistantProvider }: AssistantPro
           {waiting && (
             <div className="assistant-message assistant-message--assistant">
               <div className="assistant-message-content">
-                <span className="assistant-message-author">{AUTHOR.assistant}</span>
+                <AuthorRow emotion="thinking" />
                 <div className="assistant-message-bubble assistant-typing">
                   <span className="assistant-sr-only">Ассистент отвечает</span>
                   <span className="assistant-typing-dot" aria-hidden="true" />
@@ -174,6 +202,7 @@ export default function Assistant({ provider = assistantProvider }: AssistantPro
 
           {status === "failed" && error && (
             <div className="assistant-error" role="alert">
+              <AuthorRow emotion="error" />
               <span>{error}</span>
               <button type="button" className="assistant-retry" onClick={retry}>
                 Повторить

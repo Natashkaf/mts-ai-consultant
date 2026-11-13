@@ -4,6 +4,7 @@ export interface ChatMessage {
   id: string;
   role: MessageRole;
   text: string;
+  sentAt: number;
 }
 
 export type AssistantStatus = "idle" | "waiting" | "received" | "failed";

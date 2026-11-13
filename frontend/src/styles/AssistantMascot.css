@@ -1,0 +1,204 @@
+.chat-mascot {
+  display: block;
+  flex: 0 0 56px;
+  width: 56px;
+  height: 23px;
+  overflow: visible;
+}
+
+.chat-mascot-eye-wrap {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.chat-mascot-eye {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 0.3s ease;
+}
+
+.chat-mascot-ear-tip {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+}
+
+.chat-mascot-eye-wrap--center {
+  opacity: 0;
+  visibility: hidden;
+  transform: scale(0.4);
+  transition:
+    opacity 0.35s ease,
+    transform 0.4s cubic-bezier(0.2, 0, 0.2, 1),
+    visibility 0s linear 0.4s;
+}
+
+.chat-mascot[data-emotion="idle"] .chat-mascot-eye-wrap--left {
+  animation: mascot-eye-left 6s infinite;
+}
+
+.chat-mascot[data-emotion="idle"] .chat-mascot-eye-wrap--right {
+  animation: mascot-eye-right 6s infinite;
+}
+
+.chat-mascot[data-emotion="idle"] .chat-mascot-eye {
+  animation: mascot-idle-blink 5.2s infinite;
+}
+
+@keyframes mascot-eye-left {
+  0%, 50%, 100% {
+    transform: translateX(0) scale(1) rotate(0deg);
+  }
+
+  22%, 28% {
+    transform: scaleX(0.68) scaleY(0.92) rotate(-7deg);
+  }
+
+  72%, 78% {
+    transform: translateX(3px) scale(1.22, 1.04) rotate(5deg);
+  }
+}
+
+@keyframes mascot-eye-right {
+  0%, 50%, 100% {
+    transform: translateX(0) scale(1) rotate(0deg);
+  }
+
+  22%, 28% {
+    transform: translateX(-3px) scale(1.22, 1.04) rotate(-5deg);
+  }
+
+  72%, 78% {
+    transform: scaleX(0.68) scaleY(0.92) rotate(7deg);
+  }
+}
+
+@keyframes mascot-idle-blink {
+  0%, 35%, 40%, 100% {
+    transform: scaleY(1);
+  }
+
+  37%, 38% {
+    transform: scaleY(0.08);
+  }
+}
+
+.chat-mascot[data-emotion="thinking"] .chat-mascot-eye-wrap {
+  animation: none;
+}
+
+.chat-mascot[data-emotion="thinking"] .chat-mascot-eye-wrap--center {
+  opacity: 1;
+  visibility: visible;
+  transform: scale(1);
+  transition:
+    opacity 0.35s ease,
+    transform 0.4s cubic-bezier(0.2, 0, 0.2, 1),
+    visibility 0s;
+}
+
+.chat-mascot[data-emotion="thinking"] .chat-mascot-eye {
+  animation: mascot-thinking-pulse 1.15s ease-in-out infinite;
+}
+
+.chat-mascot[data-emotion="thinking"] .chat-mascot-eye-wrap--left .chat-mascot-eye {
+  animation-delay: 0s;
+}
+
+.chat-mascot[data-emotion="thinking"] .chat-mascot-eye-wrap--center .chat-mascot-eye {
+  animation-delay: 0.18s;
+}
+
+.chat-mascot[data-emotion="thinking"] .chat-mascot-eye-wrap--right .chat-mascot-eye {
+  animation-delay: 0.36s;
+}
+
+@keyframes mascot-thinking-pulse {
+  0%, 65%, 100% {
+    transform: scale(0.85, 0.61);
+    opacity: 0.7;
+  }
+
+  30% {
+    transform: scale(1.08, 0.77);
+    opacity: 1;
+  }
+}
+
+.chat-mascot[data-emotion="answering"] .chat-mascot-eye-wrap {
+  animation: none;
+}
+
+.chat-mascot[data-emotion="answering"] .chat-mascot-eye {
+  animation: mascot-answering-blink 2.8s ease-in-out infinite;
+}
+
+.chat-mascot[data-emotion="answering"] .chat-mascot-ear-tip--left {
+  animation: mascot-ear-left 2.4s ease-in-out infinite;
+}
+
+.chat-mascot[data-emotion="answering"] .chat-mascot-ear-tip--right {
+  animation: mascot-ear-right 2.4s ease-in-out infinite;
+}
+
+@keyframes mascot-ear-left {
+  0%, 100% {
+    transform: rotate(0deg);
+  }
+
+  25% {
+    transform: rotate(7deg);
+  }
+
+  75% {
+    transform: rotate(-7deg);
+  }
+}
+
+@keyframes mascot-ear-right {
+  0%, 100% {
+    transform: rotate(0deg);
+  }
+
+  25% {
+    transform: rotate(-7deg);
+  }
+
+  75% {
+    transform: rotate(7deg);
+  }
+}
+
+@keyframes mascot-answering-blink {
+  0%, 43%, 51%, 100% {
+    transform: scaleY(1);
+  }
+
+  47% {
+    transform: scaleY(0.08);
+  }
+}
+
+.chat-mascot[data-emotion="error"] .chat-mascot-eye-wrap {
+  animation: none;
+}
+
+.chat-mascot[data-emotion="error"] .chat-mascot-eye-wrap--left {
+  transform: rotate(12deg) translateY(2px);
+}
+
+.chat-mascot[data-emotion="error"] .chat-mascot-eye-wrap--right {
+  transform: rotate(-12deg) translateY(2px);
+}
+
+.chat-mascot[data-emotion="error"] .chat-mascot-eye {
+  transform: scaleY(0.45);
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-mascot *,
+  .chat-mascot {
+    animation: none !important;
+    transition: none !important;
+  }
+}
