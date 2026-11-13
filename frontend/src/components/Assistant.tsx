@@ -7,6 +7,7 @@ import {
   type FormEvent,
   type KeyboardEvent,
   type MouseEvent,
+  type PointerEvent as ReactPointerEvent,
 } from "react";
 import InputOrbs from "./InputOrbs";
 import AssistantMascot, { type MascotEmotion } from "./AssistantMascot";
@@ -37,6 +38,107 @@ function AuthorRow({ emotion }: { emotion: MascotEmotion }) {
 const SCROLL_AT_BOTTOM_PX = 32;
 const SCROLL_AWAY_PX = 120;
 const AUTO_SCROLL_MS = 900;
+
+function getNearestTextOffset(
+  textarea: HTMLTextAreaElement,
+  clientX: number,
+  clientY: number,
+): number | null {
+  const value = textarea.value;
+  if (!value) return 0;
+
+  const computed = window.getComputedStyle(textarea);
+  const bounds = textarea.getBoundingClientRect();
+  const mirror = document.createElement("div");
+  const copiedStyles = [
+    "boxSizing",
+    "fontFamily",
+    "fontSize",
+    "fontStyle",
+    "fontWeight",
+    "fontVariant",
+    "fontStretch",
+    "lineHeight",
+    "letterSpacing",
+    "wordSpacing",
+    "textAlign",
+    "textIndent",
+    "textTransform",
+    "direction",
+    "writingMode",
+    "paddingTop",
+    "paddingRight",
+    "paddingBottom",
+    "paddingLeft",
+    "borderTopWidth",
+    "borderRightWidth",
+    "borderBottomWidth",
+    "borderLeftWidth",
+    "tabSize",
+    "wordBreak",
+    "overflowWrap",
+  ] as const;
+
+  for (const property of copiedStyles) {
+    mirror.style[property] = computed[property];
+  }
+
+  mirror.style.position = "fixed";
+  mirror.style.left = `${bounds.left}px`;
+  mirror.style.top = `${bounds.top}px`;
+  mirror.style.width = `${bounds.width}px`;
+  mirror.style.height = `${bounds.height}px`;
+  mirror.style.overflow = "hidden";
+  mirror.style.visibility = "hidden";
+  mirror.style.pointerEvents = "none";
+  mirror.style.whiteSpace = "pre-wrap";
+  mirror.style.overflowWrap = "break-word";
+  mirror.textContent = value;
+  document.body.appendChild(mirror);
+  mirror.scrollTop = textarea.scrollTop;
+
+  const textNode = mirror.firstChild;
+  if (!textNode) {
+    mirror.remove();
+    return value.length;
+  }
+
+  const range = document.createRange();
+  let nearestOffset = value.length;
+  let nearestDistance = Number.POSITIVE_INFINITY;
+
+  for (let index = 0; index < value.length; index += 1) {
+    if (value[index] === "\n") continue;
+
+    range.setStart(textNode, index);
+    range.setEnd(textNode, index + 1);
+    const rect = range.getBoundingClientRect();
+    if (!rect.width && !rect.height) continue;
+
+    const insideText =
+      clientX >= rect.left - 1 &&
+      clientX <= rect.right + 1 &&
+      clientY >= rect.top - 2 &&
+      clientY <= rect.bottom + 2;
+
+    if (insideText) {
+      mirror.remove();
+      return null;
+    }
+
+    const distanceX = Math.max(rect.left - clientX, 0, clientX - rect.right);
+    const distanceY = Math.max(rect.top - clientY, 0, clientY - rect.bottom);
+    const distance = Math.hypot(distanceX, distanceY);
+
+    if (distance < nearestDistance) {
+      nearestDistance = distance;
+      nearestOffset = clientX >= rect.left + rect.width / 2 ? index + 1 : index;
+    }
+  }
+
+  mirror.remove();
+  return nearestOffset;
+}
 
 interface AssistantProps {
   provider?: AssistantProvider;
@@ -157,6 +259,18 @@ export default function Assistant({ provider = assistantProvider }: AssistantPro
     submit();
   };
 
+  const handleInputPointerDown = (event: ReactPointerEvent<HTMLTextAreaElement>) => {
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+
+    const textarea = event.currentTarget;
+    const nearestOffset = getNearestTextOffset(textarea, event.clientX, event.clientY);
+    if (nearestOffset === null) return;
+
+    event.preventDefault();
+    textarea.focus({ preventScroll: true });
+    textarea.setSelectionRange(nearestOffset, nearestOffset);
+  };
+
   return (
     <main className={`assistant-page ${started ? "assistant-page--chat" : "assistant-page--empty"}`}>
       <InputOrbs anchorRef={composerRef} active={!started} />
@@ -259,6 +373,7 @@ export default function Assistant({ provider = assistantProvider }: AssistantPro
             autoComplete="off"
             onChange={(event) => setDraft(event.target.value)}
             onKeyDown={handleKeyDown}
+            onPointerDown={handleInputPointerDown}
           />
           <button type="submit" className="assistant-send" disabled={!canSend} aria-label="Отправить сообщение">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">

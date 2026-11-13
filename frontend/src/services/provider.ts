@@ -23,7 +23,7 @@ export const assistantProvider: AssistantProvider = {
           {
             onUser: () => {},
             onToken: () => {},
-            onDone: (message) => resolve(message.text),
+            onDone: (message) => resolve(message.text, message.content, ""),
           },
           signal
         )

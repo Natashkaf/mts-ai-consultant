@@ -118,3 +118,48 @@ export const httpApi: AssistantApi = {
     if (!finished) throw new ApiError(0, "stream_interrupted", "The reply was interrupted");
   },
 };
+
+
+export interface ManagerConversationSummary {
+  id: string;
+  [key: string]: unknown;
+}
+
+export interface ManagerConversationDetail {
+  conversation: Record<string, unknown>;
+  messages: Array<Record<string, unknown>>;
+  leadStage?: string;
+  hasMore: boolean;
+}
+
+export async function listManagerConversations(signal?: AbortSignal): Promise<ManagerConversationSummary[]> {
+  const response = await request("/conversations", { signal });
+  const payload = (await response.json()) as { conversations?: unknown };
+  if (!Array.isArray(payload.conversations)) return [];
+  return payload.conversations.filter(
+    (item): item is ManagerConversationSummary =>
+      Boolean(item) && typeof item === "object" && typeof (item as Record<string, unknown>).id === "string"
+  );
+}
+
+export async function loadManagerConversation(
+  id: string,
+  signal?: AbortSignal
+): Promise<ManagerConversationDetail> {
+  const response = await request(`/conversations/${encodeURIComponent(id)}`, { signal });
+  const payload = (await response.json()) as Record<string, unknown>;
+  const conversation =
+    payload.conversation && typeof payload.conversation === "object"
+      ? (payload.conversation as Record<string, unknown>)
+      : {};
+  const messages = Array.isArray(payload.messages)
+    ? payload.messages.filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === "object")
+    : [];
+
+  return {
+    conversation,
+    messages,
+    leadStage: typeof payload.leadStage === "string" ? payload.leadStage : undefined,
+    hasMore: payload.hasMore === true,
+  };
+}
