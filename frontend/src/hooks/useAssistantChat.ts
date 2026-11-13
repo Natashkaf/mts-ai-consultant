@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AssistantProvider, AssistantStatus, ChatMessage } from "../types/types";
+import { httpApi } from "../services/api";
 
 const ERROR_TEXT =
   "Не удалось получить ответ. Проверьте соединение и повторите попытку.";
@@ -35,6 +36,17 @@ export function useAssistantChat(provider: AssistantProvider) {
           { id: `m-${++counterRef.current}`, role: "assistant", text, sentAt: Date.now() },
         ]);
         setStatus("received");
+
+        // После ответа — перезагружаем историю с бэкенда (чтобы сохранить порядок и id)
+        const savedId = localStorage.getItem("assistant.sessionId");
+        if (savedId) {
+          try {
+            const detail = await httpApi.load(savedId);
+            commit(detail.messages);
+          } catch {
+            // игнорируем
+          }
+        }
       } catch {
         if (controller.signal.aborted) return;
         setError(ERROR_TEXT);
@@ -64,6 +76,21 @@ export function useAssistantChat(provider: AssistantProvider) {
     if (status !== "failed") return;
     void request(messagesRef.current);
   }, [request, status]);
+
+  // 1. При монтировании — восстанавливаем историю из бэкенда
+  useEffect(() => {
+    const savedId = localStorage.getItem("assistant.sessionId");
+    if (!savedId) return;
+    httpApi
+      .load(savedId)
+      .then((detail) => {
+        commit(detail.messages);
+        setStatus("received");
+      })
+      .catch(() => {
+        localStorage.removeItem("assistant.sessionId");
+      });
+  }, [commit]);
 
   useEffect(() => () => controllerRef.current?.abort(), []);
 

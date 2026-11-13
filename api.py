@@ -1,12 +1,24 @@
 import time
+import json
 
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
+from starlette.middleware.cors import CORSMiddleware
 
 from consultant import answer
 from storage import ConflictError, NotFoundError, Storage
 
 app = FastAPI(title="Energytool consultant")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:3000"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
 store = Storage()
 
 
@@ -101,3 +113,66 @@ def get_lead(lead_id: int):
     if lead is None:
         raise HTTPException(status_code=404, detail="Заявка не найдена")
     return {**lead, "messages": store.get_history(lead["session_id"])}
+
+
+@app.get("/conversations")
+def list_conversations():
+    sessions = store.list_sessions()
+    return {
+        "conversations": [
+            {"id": s["session_id"], "title": "Диалог", "createdAt": ""}
+            for s in sessions
+        ]
+    }
+
+
+@app.post("/conversations")
+def create_conversation():
+    session_id = store.create_session()
+    return {"conversation": {"id": session_id, "title": "Новый диалог", "createdAt": ""}}
+
+
+@app.get("/conversations/{conversation_id}")
+def get_conversation(conversation_id: str):
+    if not store.session_exists(conversation_id):
+        raise HTTPException(status_code=404, detail="Сессия не найдена")
+    messages = store.get_history(conversation_id)
+    return {
+        "conversation": {"id": conversation_id, "title": "Диалог", "createdAt": ""},
+        "messages": [
+            {"id": str(i), "role": m["role"], "content": m["content"], "createdAt": ""}
+            for i, m in enumerate(messages)
+        ],
+        "hasMore": False,
+        "leadStage": "none",
+    }
+
+
+@app.post("/conversations/{conversation_id}/messages")
+async def send_message_stream(conversation_id: str, body: dict):
+    if not store.session_exists(conversation_id):
+        raise HTTPException(status_code=404, detail="Сессия не найдена")
+    user_message = body.get("text", "")
+    if not user_message.strip():
+        raise HTTPException(status_code=422, detail="Пустое сообщение")
+
+    history = store.get_history(conversation_id)
+    result = answer(history, user_message)
+    store.add_message(conversation_id, "user", user_message)
+    store.add_message(conversation_id, "assistant", result["text"])
+
+    async def event_stream():
+        yield (
+            "event: user\n"
+            f"data: {json.dumps({'message': {'id': '0', 'role': 'user', 'content': user_message, 'createdAt': ''}})}\n\n"
+        )
+        yield (
+            "event: token\n"
+            f"data: {json.dumps({'text': result['text']})}\n\n"
+        )
+        yield (
+            "event: done\n"
+            f"data: {json.dumps({'message': {'id': '1', 'role': 'assistant', 'content': result['text'], 'createdAt': ''}, 'conversation': {'id': conversation_id, 'title': 'Диалог', 'createdAt': ''}})}\n\n"
+        )
+
+    return StreamingResponse(event_stream(), media_type="text/event-stream")

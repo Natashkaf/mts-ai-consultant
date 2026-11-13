@@ -2,6 +2,7 @@ import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import AppSidebar from "./AppSidebar";
 import SettingsDialog from "./Settingsdialog";
 import { useTheme } from "../hooks/Usetheme";
+import { resetSession } from "../services/provider";
 
 const COMPACT_QUERY = "(max-width: 768px)";
 
@@ -19,9 +20,9 @@ function useMediaQuery(query: string) {
 
 export default function AppLayout({ children }: { children: ReactNode }) {
   const compact = useMediaQuery(COMPACT_QUERY);
-  const [collapsed, setCollapsed] = useState(false); 
-  const [drawerOpen, setDrawerOpen] = useState(false); 
-  const [chatKey, setChatKey] = useState(0); 
+  const [collapsed, setCollapsed] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [chatKey, setChatKey] = useState(0);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const { mode, setMode } = useTheme();
   const menuRef = useRef<HTMLButtonElement>(null);
@@ -73,6 +74,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         onToggle={() => setCollapsed((value) => !value)}
         onClose={closeDrawer}
         onNewChat={() => {
+          resetSession();
           setChatKey((key) => key + 1);
           setSettingsOpen(false);
           closeDrawer();

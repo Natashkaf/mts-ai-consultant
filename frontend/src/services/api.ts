@@ -36,7 +36,13 @@ interface MessageDto {
   meta?: MessageMeta;
 }
 
-const toMessage = (m: MessageDto): ChatMessage => ({ id: m.id, role: m.role, text: m.content, createdAt: m.createdAt, meta: m.meta });
+const toMessage = (m: MessageDto): ChatMessage => ({
+  id: m.id,
+  role: m.role,
+  text: m.content,
+  sentAt: m.createdAt ? Date.parse(m.createdAt) || Date.now() : Date.now(),
+  meta: m.meta,
+});
 
 async function request(path: string, init: RequestInit = {}): Promise<Response> {
   let response: Response;
