@@ -1,4 +1,5 @@
 import os
+import re
 import sqlite3
 import uuid
 from contextlib import contextmanager
@@ -19,11 +20,64 @@ CREATE TABLE IF NOT EXISTS messages (
     created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_messages_session ON messages(session_id, id);
+CREATE TABLE IF NOT EXISTS leads (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_id TEXT NOT NULL UNIQUE REFERENCES sessions(id),
+    full_name TEXT NOT NULL,
+    phone TEXT NOT NULL,
+    company TEXT NOT NULL,
+    summary TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
 """
+
+
+class NotFoundError(ValueError):
+    pass
+
+
+class ConflictError(ValueError):
+    pass
 
 
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
+
+
+def _cut(text: str, limit: int) -> str:
+    text = " ".join(text.split())
+    return text if len(text) <= limit else text[:limit].rstrip() + "…"
+
+
+def normalize_phone(phone: str) -> str:
+    raw = (phone or "").strip()
+    digits = re.sub(r"\D", "", raw)
+    if raw.startswith("+"):
+        if len(digits) == 11 and digits.startswith("89"):
+            digits = "7" + digits[1:]
+        if 10 <= len(digits) <= 15:
+            return "+" + digits
+        raise ValueError("Некорректный телефон")
+    if len(digits) == 11 and digits[0] in "78":
+        return "+7" + digits[1:]
+    if len(digits) == 10:
+        return "+7" + digits
+    raise ValueError("Некорректный телефон")
+
+
+def build_summary(history: list[dict]) -> str:
+    users = [m["content"] for m in history if m["role"] == "user"]
+    bots = [m["content"] for m in history if m["role"] == "assistant"]
+    if not users:
+        return "Диалог без вопросов клиента."
+    lines = [f"Запрос клиента: {_cut(users[0], 400)}"]
+    if len(users) > 1:
+        lines.append("Дальше спрашивал:")
+        lines += [f"- {_cut(u, 200)}" for u in users[1:4]]
+    if bots:
+        lines.append(f"Последний ответ консультанта: {_cut(bots[-1], 400)}")
+    lines.append(f"Сообщений в диалоге: {len(history)}")
+    return "\n".join(lines)
 
 
 class Storage:
@@ -50,7 +104,6 @@ class Storage:
             conn.close()
 
     def create_session(self) -> str:
-        """Новая сессия = «Новый диалог». Старые сессии остаются в базе."""
         session_id = uuid.uuid4().hex
         with self._conn() as conn:
             conn.execute(
@@ -77,7 +130,6 @@ class Storage:
             )
 
     def get_history(self, session_id: str) -> list[dict]:
-        """История только одной сессии, в порядке добавления."""
         with self._conn() as conn:
             rows = conn.execute(
                 "SELECT role, content, created_at FROM messages "
@@ -87,11 +139,51 @@ class Storage:
         return [dict(r) for r in rows]
 
     def list_sessions(self) -> list[dict]:
-        """Все сессии, включая пустые и без заявки, новые сверху."""
         with self._conn() as conn:
             rows = conn.execute(
-                "SELECT s.id, s.created_at, COUNT(m.id) AS message_count "
+                "SELECT s.id, s.created_at, COUNT(m.id) AS message_count, "
+                "EXISTS(SELECT 1 FROM leads l WHERE l.session_id = s.id) AS has_lead "
                 "FROM sessions s LEFT JOIN messages m ON m.session_id = s.id "
                 "GROUP BY s.id ORDER BY s.created_at DESC"
             ).fetchall()
+        return [dict(r) for r in rows]
+
+    def create_lead(self, session_id: str, full_name: str, phone: str,
+                    company: str, summary: str | None = None) -> int:
+        if not self.session_exists(session_id):
+            raise NotFoundError(f"Сессия не найдена: {session_id}")
+        full_name = (full_name or "").strip()
+        company = (company or "").strip()
+        if len(full_name) < 2 or not company:
+            raise ValueError("ФИО и компания обязательны")
+        phone = normalize_phone(phone)
+        if self.get_lead_by_session(session_id) is not None:
+            raise ConflictError("Заявка для этой сессии уже есть")
+        summary = (summary or "").strip() or build_summary(self.get_history(session_id))
+        try:
+            with self._conn() as conn:
+                cur = conn.execute(
+                    "INSERT INTO leads (session_id, full_name, phone, company, "
+                    "summary, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+                    (session_id, full_name, phone, company, summary, _now()),
+                )
+                return cur.lastrowid
+        except sqlite3.IntegrityError:
+            raise ConflictError("Заявка для этой сессии уже есть")
+
+    def get_lead(self, lead_id: int) -> dict | None:
+        with self._conn() as conn:
+            row = conn.execute("SELECT * FROM leads WHERE id = ?", (lead_id,)).fetchone()
+        return dict(row) if row else None
+
+    def get_lead_by_session(self, session_id: str) -> dict | None:
+        with self._conn() as conn:
+            row = conn.execute(
+                "SELECT * FROM leads WHERE session_id = ?", (session_id,)
+            ).fetchone()
+        return dict(row) if row else None
+
+    def list_leads(self) -> list[dict]:
+        with self._conn() as conn:
+            rows = conn.execute("SELECT * FROM leads ORDER BY id DESC").fetchall()
         return [dict(r) for r in rows]
