@@ -22,6 +22,8 @@
   --assistant-muted: #8792a5;     
   --assistant-muted-text: #5f6b80; 
   --assistant-border: #e9edf3;
+  --assistant-scrollbar-thumb: #cbd2dd;
+  --assistant-scrollbar-thumb-hover: #e84f4f;
 
   --assistant-danger-text: #b42318;
   --assistant-danger-bg: #fef3f2;
@@ -48,6 +50,8 @@
   --assistant-muted: #7c879b;
   --assistant-muted-text: #a2adc0;
   --assistant-border: #272f3d;
+  --assistant-scrollbar-thumb: #465164;
+  --assistant-scrollbar-thumb-hover: #ef6666;
 
   --assistant-danger-text: #fda29b;
   --assistant-danger-bg: #2b1614;
@@ -433,18 +437,54 @@ button:focus-visible {
 }
 
 .assistant-composer textarea {
-  flex: 1;
+  display: block;
+  flex: 1 1 auto;
+  align-self: center;
   min-width: 0;
+  min-height: 24px;
   max-height: 160px;
-  padding: 10px 0;
+  margin: 0;
+  padding: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
   border: 0;
   outline: 0;
   background: transparent;
   color: var(--assistant-text);
-  font-size: 16px; 
+  font-size: 16px;
   line-height: 24px;
   resize: none;
   cursor: text;
+  scrollbar-width: thin;
+  scrollbar-color: var(--assistant-scrollbar-thumb) transparent;
+  -ms-overflow-style: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.assistant-composer textarea::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.assistant-composer textarea::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.assistant-composer textarea::-webkit-scrollbar-thumb {
+  min-height: 28px;
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: var(--assistant-scrollbar-thumb);
+  background-clip: padding-box;
+}
+
+.assistant-composer textarea::-webkit-scrollbar-thumb:hover {
+  background: var(--assistant-scrollbar-thumb-hover);
+  background-clip: padding-box;
+}
+
+.assistant-composer textarea::-webkit-scrollbar-corner {
+  background: transparent;
 }
 
 .assistant-composer textarea::placeholder {
@@ -647,6 +687,7 @@ button:focus-visible {
 .assistant-sidebar {
   position: relative;
   z-index: 20; 
+  outline: none;
   display: flex;
   flex: none;
   flex-direction: column;
@@ -812,6 +853,8 @@ button:focus-visible {
   gap: 12px;
   width: 100%;
   padding: 0 var(--assistant-sidebar-inset);
+  cursor: pointer;
+  text-decoration: none;
   font-size: 15px;
   font-weight: 500;
   text-align: left;
@@ -923,6 +966,7 @@ button:focus-visible {
 }
 
 .assistant-dialog {
+  outline: none;
   width: min(440px, calc(100vw - 32px));
   max-height: calc(100dvh - 32px);
   margin: auto;
@@ -1352,7 +1396,7 @@ button:focus-visible {
 }
 
 input,
-textarea,
+textarea, 
 [contenteditable="true"] {
   caret-color: auto;
   cursor: text;

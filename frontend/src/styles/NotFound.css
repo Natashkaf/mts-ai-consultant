@@ -1,0 +1,220 @@
+
+html[data-app="not-found"],
+html[data-app="not-found"] body,
+html[data-app="not-found"] #root {
+  width: 100%;
+  min-width: 320px;
+  min-height: 100%;
+  margin: 0;
+}
+
+html[data-app="not-found"] body {
+  background: #f3f4f6;
+}
+
+.not-found-page {
+  --not-found-bg: #f3f4f6;
+  --not-found-surface: #ffffff;
+  --not-found-text: #20242b;
+  --not-found-secondary: #626b77;
+  --not-found-muted: #87909c;
+  --not-found-border: #d9dde3;
+  --not-found-accent: #e30613;
+  --not-found-accent-soft: #fff0f1;
+
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 100vh;
+  min-height: 100svh;
+  padding: 32px 20px;
+  background: var(--not-found-bg);
+  color: var(--not-found-text);
+  font-family: Inter, Arial, sans-serif;
+  text-align: center;
+}
+
+.not-found-panel {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  max-width: 620px;
+  padding: clamp(28px, 6vw, 58px);
+  border: 1px solid var(--not-found-border);
+  border-top: 3px solid var(--not-found-accent);
+  background: var(--not-found-surface);
+}
+
+.not-found-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 36px;
+}
+
+.not-found-brand-mark {
+  color: var(--not-found-accent);
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.06em;
+}
+
+.not-found-brand-name {
+  padding-left: 12px;
+  border-left: 1px solid var(--not-found-border);
+  color: var(--not-found-secondary);
+  font-family: "MTSWide", Inter, Arial, sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+
+.not-found-mascot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 164px;
+  height: 82px;
+  margin-bottom: 8px;
+}
+
+.not-found-mascot .chat-mascot {
+  width: 164px;
+  height: 66px;
+  flex: none;
+}
+
+.not-found-code {
+  margin: 4px 0 8px;
+  color: var(--not-found-accent);
+  font-family: "MTSWide", Inter, Arial, sans-serif;
+  font-size: clamp(54px, 10vw, 76px);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.07em;
+}
+
+.not-found-panel h1 {
+  margin: 12px 0 10px;
+  color: var(--not-found-text);
+  font-family: "MTSWide", Inter, Arial, sans-serif;
+  font-size: clamp(21px, 4vw, 27px);
+  font-weight: 400;
+  line-height: 1.3;
+}
+
+.not-found-description {
+  max-width: 420px;
+  margin: 0;
+  color: var(--not-found-secondary);
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.not-found-request {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  width: 100%;
+  margin-top: 26px;
+  padding: 14px;
+  border: 1px solid var(--not-found-border);
+  background: var(--not-found-bg);
+  text-align: left;
+}
+
+.not-found-request span {
+  color: var(--not-found-muted);
+  font-size: 11px;
+}
+
+.not-found-request code {
+  overflow-wrap: anywhere;
+  color: var(--not-found-secondary);
+  font-family: Consolas, monospace;
+  font-size: 12px;
+}
+
+.not-found-home {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 46px;
+  margin-top: 26px;
+  padding: 0 22px;
+  background: var(--not-found-accent);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  transition:
+    background-color 0.2s ease,
+    transform 0.2s ease;
+}
+
+.not-found-home:hover {
+  background: #c9000b;
+  transform: translateY(-1px);
+}
+
+.not-found-home:focus-visible {
+  outline: 2px solid var(--not-found-accent);
+  outline-offset: 4px;
+}
+
+.not-found-footer {
+  margin: 32px 0 0;
+  color: var(--not-found-muted);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+}
+
+@media (prefers-color-scheme: dark) {
+  html[data-app="not-found"] body {
+    background: #111419;
+  }
+
+  .not-found-page {
+    --not-found-bg: #111419;
+    --not-found-surface: #191e25;
+    --not-found-text: #edf0f4;
+    --not-found-secondary: #b0b8c3;
+    --not-found-muted: #818b99;
+    --not-found-border: #303741;
+    --not-found-accent: #ff4b55;
+    --not-found-accent-soft: #382126;
+  }
+}
+
+@media (max-width: 480px) {
+  .not-found-page {
+    padding: 16px;
+  }
+
+  .not-found-panel {
+    padding: 28px 20px;
+  }
+
+  .not-found-brand {
+    margin-bottom: 26px;
+  }
+
+  .not-found-description {
+    font-size: 13px;
+  }
+
+  .not-found-home {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .not-found-home {
+    transition: none;
+  }
+}
