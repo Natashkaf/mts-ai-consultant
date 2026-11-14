@@ -1,3 +1,4 @@
+
 import { httpApi } from "./api";
 import type { AssistantProvider } from "../types/types";
 
@@ -15,15 +16,19 @@ export const assistantProvider: AssistantProvider = {
     }
 
     const text = history[history.length - 1]?.text ?? "";
+
     return new Promise<string>((resolve, reject) => {
       httpApi
         .send(
           currentSessionId!,
-          { text },
+          {
+            content: text,
+            clientMessageId: crypto.randomUUID(),
+          },
           {
             onUser: () => {},
             onToken: () => {},
-            onDone: (message) => resolve(message.text, message.content, ""),
+            onDone: (message) => resolve(message.text),
           },
           signal
         )

@@ -266,9 +266,11 @@ function toManagerRecord(
       leadStage
     );
 
+  
+  /*
   if (!isRelevantSubmission(fields, transcript, hasSubmissionMarker)) {
     return null;
-  }
+  }*/
 
   return {
     id: summary.id,

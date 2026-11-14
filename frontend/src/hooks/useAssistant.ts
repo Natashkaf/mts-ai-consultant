@@ -94,7 +94,14 @@ function reducer(state: State, a: Action): State {
         status: "waiting",
         error: null,
         last: { clientId: a.clientId, text: a.text },
-        messages: a.retry ? c.messages : [...c.messages, { id: localUserId(a.clientId), role: "user", text: a.text }],
+        messages: a.retry
+  ? c.messages
+  : [...c.messages, {
+      id: localUserId(a.clientId),
+      role: "user",
+      text: a.text,
+      sentAt: Date.now(),
+    }],
       }));
     case "userSaved":
       return patch(state, a.id, (c) => ({ ...c, messages: c.messages.map((m) => (m.id === localUserId(a.clientId) ? a.message : m)) }));
@@ -104,7 +111,16 @@ function reducer(state: State, a: Action): State {
         if (last && last.id === pendingId(a.clientId)) {
           return { ...c, messages: [...c.messages.slice(0, -1), { ...last, text: last.text + a.text }] };
         }
-        return { ...c, messages: [...c.messages, { id: pendingId(a.clientId), role: "assistant", text: a.text, streaming: true }] };
+        return {
+  ...c,
+  messages: [...c.messages, {
+    id: pendingId(a.clientId),
+    role: "assistant",
+    text: a.text,
+    sentAt: Date.now(),
+    streaming: true,
+  }],
+};
       });
     case "done": {
       const next = patch(state, a.id, (c) => {

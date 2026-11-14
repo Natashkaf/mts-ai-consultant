@@ -163,3 +163,48 @@ export async function loadManagerConversation(
     hasMore: payload.hasMore === true,
   };
 }
+
+export interface Lead {
+  id: number;
+  session_id: string;
+  full_name: string;
+  phone: string;
+  company: string;
+  summary: string | null;
+  status: "NEW" | "IN_PROGRESS" | "COMPLETED";
+  created_at: string;
+}
+
+export interface LeadDetail extends Lead {
+  messages: Array<{
+    id: number;
+    role: string;
+    content: string;
+    created_at?: string;
+  }>;
+}
+
+export async function listLeads(signal?: AbortSignal): Promise<Lead[]> {
+  const response = await request("/leads", { signal });
+  return response.json();
+}
+
+export async function loadLead(
+  id: number,
+  signal?: AbortSignal
+): Promise<LeadDetail> {
+  const response = await request(`/leads/${id}`, { signal });
+  return response.json();
+}
+
+export async function updateLeadStatus(
+  id: number,
+  status: Lead["status"]
+): Promise<Lead> {
+  const response = await request(`/leads/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify({ status }),
+  });
+
+  return response.json();
+}

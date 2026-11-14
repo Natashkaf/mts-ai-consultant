@@ -144,11 +144,16 @@ def list_conversations():
     sessions = store.list_sessions()
     return {
         "conversations": [
-            {"id": s["session_id"], "title": "Диалог", "createdAt": ""}
+            {
+                "id": s["id"],
+                "title": "Диалог",
+                "createdAt": s["created_at"],
+                "updatedAt": s["created_at"],
+                "hasLead": bool(s["has_lead"]),
+            }
             for s in sessions
         ]
     }
-
 
 @app.post("/conversations")
 def create_conversation():
@@ -176,7 +181,7 @@ def get_conversation(conversation_id: str):
 async def send_message_stream(conversation_id: str, body: dict):
     if not store.session_exists(conversation_id):
         raise HTTPException(status_code=404, detail="Сессия не найдена")
-    user_message = body.get("text", "")
+    user_message = body.get("content") or body.get("text", "")
     if not user_message.strip():
         raise HTTPException(status_code=422, detail="Пустое сообщение")
 
