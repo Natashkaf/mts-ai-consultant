@@ -129,3 +129,28 @@ def test_phone_variants():
     assert normalize_phone("+8 900 123-45-67") == "+79001234567"
     assert normalize_phone("+81 3 1234 5678") == "+81312345678"
     assert normalize_phone("+49 151 1234 5678") == "+4915112345678"
+
+
+# Добавил новые тесты сюда
+def test_update_lead_status(store):
+    sid = seeded(store)
+    lead_id = store.create_lead(**lead_body(sid))
+
+    updated = store.update_lead_status(lead_id, "IN_PROGRESS")
+
+    assert updated is not None
+    assert updated["status"] == "IN_PROGRESS"
+
+
+def test_update_status_missing_lead(store):
+    updated = store.update_lead_status(9999, "COMPLETED")
+
+    assert updated is None
+
+
+def test_update_status_invalid_status(store):
+    sid = seeded(store)
+    lead_id = store.create_lead(**lead_body(sid))
+
+    with pytest.raises(ValueError, match="Нет такого статуса"):
+        store.update_lead_status(lead_id, "INVALID")

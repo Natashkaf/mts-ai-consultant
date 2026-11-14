@@ -6,6 +6,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 
 DB_PATH = os.getenv("DB_PATH", "data/app.db")
+LEAD_STATUSES = {"NEW", "IN_PROGRESS", "COMPLETED"}
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sessions (
@@ -27,6 +28,7 @@ CREATE TABLE IF NOT EXISTS leads (
     phone TEXT NOT NULL,
     company TEXT NOT NULL,
     summary TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'NEW' CHECK(status IN ('NEW', 'IN_PROGRESS', 'COMPLETED')),
     created_at TEXT NOT NULL
 );
 """
@@ -88,6 +90,11 @@ class Storage:
             os.makedirs(folder, exist_ok=True)
         with self._conn() as conn:
             conn.executescript(SCHEMA)
+            columns = conn.execute("PRAGMA table_info(leads)").fetchall()
+            if not any(column["name"] == "status" for column in columns):
+                conn.execute("""ALTER TABLE leads
+                        ADD COLUMN status TEXT NOT NULL DEFAULT 'NEW'
+                        CHECK(status IN ('NEW', 'IN_PROGRESS', 'COMPLETED'));""")
 
     @contextmanager
     def _conn(self):
@@ -187,3 +194,15 @@ class Storage:
         with self._conn() as conn:
             rows = conn.execute("SELECT * FROM leads ORDER BY id DESC").fetchall()
         return [dict(r) for r in rows]
+
+    def update_lead_status(self, lead_id: int, status: str) -> dict | None:
+        with self._conn() as conn:
+            if status not in LEAD_STATUSES:
+                raise ValueError("Нет такого статуса")
+
+            rows = conn.execute("UPDATE leads SET status = ? WHERE id = ?", (status, lead_id))
+
+        if rows.rowcount == 0:
+            return None
+        
+        return self.get_lead(lead_id=lead_id)

@@ -1,5 +1,6 @@
 import time
 import json
+from datetime import datetime
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import StreamingResponse
@@ -34,6 +35,18 @@ class LeadRequest(BaseModel):
     company: str
     summary: str | None = None
 
+class LeadStatusUpdate(BaseModel):
+    status: str
+
+class UpdateResponse(BaseModel):
+    id: int
+    session_id: str
+    full_name: str
+    phone: str
+    company: str
+    summary: str
+    status: str
+    created_at: datetime
 
 @app.get("/health")
 def health():
@@ -114,6 +127,17 @@ def get_lead(lead_id: int):
         raise HTTPException(status_code=404, detail="Заявка не найдена")
     return {**lead, "messages": store.get_history(lead["session_id"])}
 
+@app.patch("/leads/{lead_id}", response_model=UpdateResponse)
+def update_lead(lead_id: int, req: LeadStatusUpdate):
+    try:
+        updated_lead = store.update_lead_status(lead_id, req.status)
+        if updated_lead is None:
+            raise HTTPException(status_code=404, detail="Заявка не найдена")
+        return updated_lead
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+
+
 
 @app.get("/conversations")
 def list_conversations():
@@ -176,3 +200,5 @@ async def send_message_stream(conversation_id: str, body: dict):
         )
 
     return StreamingResponse(event_stream(), media_type="text/event-stream")
+
+
