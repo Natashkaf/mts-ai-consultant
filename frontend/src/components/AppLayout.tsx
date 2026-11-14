@@ -27,6 +27,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
   const { mode, setMode } = useTheme();
   const menuRef = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef(false);
+  const usingKeyboardRef = useRef(false);
   const open = compact && drawerOpen;
 
   useEffect(() => {
@@ -43,7 +44,22 @@ export default function AppLayout({ children }: { children: ReactNode }) {
   }, [open]);
 
   useEffect(() => {
-    if (wasOpen.current && !open) menuRef.current?.focus();
+    const onKeyDown = () => {
+      usingKeyboardRef.current = true;
+    };
+    const onPointerDown = () => {
+      usingKeyboardRef.current = false;
+    };
+    document.addEventListener("keydown", onKeyDown, true);
+    document.addEventListener("pointerdown", onPointerDown, true);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown, true);
+      document.removeEventListener("pointerdown", onPointerDown, true);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (wasOpen.current && !open && usingKeyboardRef.current) menuRef.current?.focus();
     wasOpen.current = open;
   }, [open]);
 
@@ -79,9 +95,10 @@ export default function AppLayout({ children }: { children: ReactNode }) {
           setSettingsOpen(false);
           closeDrawer();
         }}
-        onOpenSettings={() => {
+        settingsOpen={settingsOpen}
+        onToggleSettings={() => {
           closeDrawer();
-          setSettingsOpen(true);
+          setSettingsOpen((value) => !value);
         }}
       />
       <div className="assistant-sidebar-scrim" data-visible={open} onClick={closeDrawer} aria-hidden="true" />

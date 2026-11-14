@@ -7,7 +7,8 @@ interface AppSidebarProps {
   onToggle: () => void;
   onClose: () => void;
   onNewChat: () => void;
-  onOpenSettings: () => void;
+  settingsOpen: boolean;
+  onToggleSettings: () => void;
 }
 
 interface NavItem {
@@ -70,18 +71,20 @@ const NAV_ITEMS: NavItem[] = [
   },
 ];
 
-export default function AppSidebar({ compact, collapsed, open, onToggle, onClose, onNewChat, onOpenSettings }: AppSidebarProps) {
-  const closeRef = useRef<HTMLButtonElement>(null);
+export default function AppSidebar({ compact, collapsed, open, onToggle, onClose, onNewChat, settingsOpen, onToggleSettings }: AppSidebarProps) {
+  const asideRef = useRef<HTMLElement>(null);
   const iconOnly = !compact && collapsed;
   const hidden = compact && !open;
   const toggleLabel = collapsed ? "Развернуть боковую панель" : "Свернуть боковую панель";
 
   useEffect(() => {
-    if (compact && open) closeRef.current?.focus();
+    if (compact && open) asideRef.current?.focus({ preventScroll: true });
   }, [compact, open]);
 
   return (
     <aside
+      ref={asideRef}
+      tabIndex={compact ? -1 : undefined}
       className="assistant-sidebar"
       data-collapsed={iconOnly}
       data-open={compact ? open : undefined}
@@ -95,7 +98,6 @@ export default function AppSidebar({ compact, collapsed, open, onToggle, onClose
           <>
             <span className="assistant-sidebar-title">Меню</span>
             <button
-              ref={closeRef}
               type="button"
               className="assistant-sidebar-toggle"
               aria-label="Закрыть меню"
@@ -155,7 +157,8 @@ export default function AppSidebar({ compact, collapsed, open, onToggle, onClose
                 className="assistant-sidebar-item"
                 aria-current={item.current ? "page" : undefined}
                 aria-haspopup={item.action ? "dialog" : undefined}
-                onClick={item.action === "settings" ? onOpenSettings : undefined}
+                aria-expanded={item.action === "settings" ? settingsOpen : undefined}
+                onClick={item.action === "settings" ? onToggleSettings : undefined}
                 title={iconOnly ? item.label : undefined}
               >
                 {item.icon}

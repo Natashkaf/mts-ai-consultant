@@ -687,6 +687,7 @@ button:focus-visible {
 .assistant-sidebar {
   position: relative;
   z-index: 20; 
+  outline: none;
   display: flex;
   flex: none;
   flex-direction: column;
@@ -965,6 +966,7 @@ button:focus-visible {
 }
 
 .assistant-dialog {
+  outline: none;
   width: min(440px, calc(100vw - 32px));
   max-height: calc(100dvh - 32px);
   margin: auto;

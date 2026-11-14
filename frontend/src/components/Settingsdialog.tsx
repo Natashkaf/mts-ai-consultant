@@ -184,6 +184,7 @@ function SettingsFloating({ open, onClose, children }: SurfaceProps) {
 
     if (open && !dialog.open) {
       dialog.showModal();
+      dialog.focus({ preventScroll: true });
     } else if (!open && dialog.open) {
       dialog.close();
     }
@@ -198,6 +199,7 @@ function SettingsFloating({ open, onClose, children }: SurfaceProps) {
       ref={dialogRef}
       className="assistant-dialog"
       aria-labelledby="assistant-settings-title"
+      tabIndex={-1}
       onClose={onClose}
       onClick={handleBackdropClick}
     >
