@@ -22,3 +22,5 @@ frontend/dist/
 
 *.db
 *.sqlite3
+
+eval_report.md

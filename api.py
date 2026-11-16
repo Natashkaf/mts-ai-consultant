@@ -8,7 +8,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from starlette.middleware.cors import CORSMiddleware
 
-from consultant import answer
+from consultant import LLMUnavailable, SummaryError, answer, summarize_dialog
 from storage import ConflictError, NotFoundError, Storage
 
 
@@ -23,6 +23,20 @@ app.add_middleware(
 )
 
 store = Storage()
+
+LLM_UNAVAILABLE_DETAIL = "Ассистент временно не может ответить. Попробуйте ещё раз через минуту."
+SUMMARY_FAILED_DETAIL = (
+    "Не удалось подготовить резюме диалога для менеджера, поэтому заявка не сохранена. "
+    "Попробуйте отправить её ещё раз."
+)
+
+
+def _answer_or_503(history, message):
+    try:
+        return answer(history, message)
+    except LLMUnavailable as e:
+        print(f"[error] answer failed: {e}")
+        raise HTTPException(status_code=503, detail=LLM_UNAVAILABLE_DETAIL)
 
 
 class ChatRequest(BaseModel):
@@ -91,7 +105,7 @@ def chat(req: ChatRequest):
     history = store.get_history(req.session_id)
 
     started = time.perf_counter()
-    result = answer(history, req.message)
+    result = _answer_or_503(history, req.message)
     total_ms = round((time.perf_counter() - started) * 1000, 1)
 
     store.add_message(req.session_id, "user", req.message)
@@ -110,12 +124,32 @@ def chat(req: ChatRequest):
 @app.post("/leads", status_code=201)
 def create_lead(req: LeadRequest):
     try:
+        store.validate_lead(req.session_id, req.full_name, req.phone, req.company)
+    except NotFoundError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except ConflictError as e:
+        raise HTTPException(status_code=409, detail=str(e))
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+
+    summary = (req.summary or "").strip()
+    if not summary:
+        # The summary is generated here, after validation, so a bad phone never costs an LLM call.
+        # If it cannot be generated the lead is not saved: the client is told to retry instead of
+        # the manager silently receiving an empty or fake summary.
+        try:
+            summary = summarize_dialog(store.get_history(req.session_id))
+        except SummaryError as e:
+            print(f"[error] lead summary failed for {req.session_id}: {e}")
+            raise HTTPException(status_code=503, detail=SUMMARY_FAILED_DETAIL)
+
+    try:
         lead_id = store.create_lead(
             req.session_id,
             req.full_name,
             req.phone,
             req.company,
-            req.summary,
+            summary,
         )
     except NotFoundError as e:
         raise HTTPException(status_code=404, detail=str(e))
@@ -218,7 +252,7 @@ def get_conversation(conversation_id: str):
 
 
 @app.post("/conversations/{conversation_id}/messages")
-async def send_message_stream(conversation_id: str, body: dict):
+def send_message_stream(conversation_id: str, body: dict):
     if not store.session_exists(conversation_id):
         raise HTTPException(status_code=404, detail="Сессия не найдена")
 
@@ -228,7 +262,7 @@ async def send_message_stream(conversation_id: str, body: dict):
         raise HTTPException(status_code=422, detail="Пустое сообщение")
 
     history = store.get_history(conversation_id)
-    result = answer(history, user_message)
+    result = _answer_or_503(history, user_message)
 
     store.add_message(conversation_id, "user", user_message)
     store.add_message(conversation_id, "assistant", result["text"])

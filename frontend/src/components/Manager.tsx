@@ -1,18 +1,6 @@
-
 import { useCallback, useEffect, useMemo, useState } from "react";
-import {
-  listManagerConversations,
-  loadManagerConversation,
-  type ManagerConversationDetail,
-  type ManagerConversationSummary,
-} from "../services/api";
+import { listLeads, type Lead } from "../services/api";
 import "../styles/Manager.css";
-
-type ManagerMessage = {
-  id: string;
-  role: string;
-  text: string;
-};
 
 type ManagerRecord = {
   id: string;
@@ -21,297 +9,18 @@ type ManagerRecord = {
   summary: string;
 };
 
-const FIELD_ALIASES: Record<string, string[]> = {
-  name: [
-    "name",
-    "fullname",
-    "clientname",
-    "customername",
-    "customerfullname",
-    "leadname",
-    "contactname",
-    "fio",
-    "фио",
-    "имя",
-    "имяклиента",
-    "контактноелицо",
-  ],
-  phone: [
-    "phone",
-    "phonenumber",
-    "mobile",
-    "телефон",
-    "номер телефона",
-    "номер телефона клиента",
-  ],
-};
-
-function asObject(value: unknown): Record<string, unknown> | null {
-  return value !== null && typeof value === "object" && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : null;
-}
-
-function asText(value: unknown): string {
-  if (typeof value === "string") return value.trim();
-  if (typeof value === "number") return String(value);
-  return "";
-}
-
-function normalizedKey(value: string): string {
-  return value.toLocaleLowerCase("ru-RU").replace(/[\s_\-.:]/g, "");
-}
-
-function readStructuredFields(
-  value: unknown,
-  result: Record<string, string>,
-  depth = 0
-) {
-  if (depth > 5) return;
-
-  const object = asObject(value);
-  if (!object) return;
-
-  for (const [key, rawValue] of Object.entries(object)) {
-    const normalized = normalizedKey(key);
-
-    for (const [field, aliases] of Object.entries(FIELD_ALIASES)) {
-      if (
-        !result[field] &&
-        aliases.some((alias) => normalized === normalizedKey(alias))
-      ) {
-        const text = asText(rawValue);
-        if (text) result[field] = text;
-      }
-    }
-
-    if (asObject(rawValue)) {
-      readStructuredFields(rawValue, result, depth + 1);
-    }
-  }
-}
-
-function readLabeledValue(text: string, labels: string[]): string {
-  const escaped = labels.map((label) =>
-    label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-  );
-
-  const expression = new RegExp(
-    `^\\s*(?:[-*•]\\s*)?(?:${escaped.join("|")})\\s*[:：–—-]\\s*(.+?)\\s*$`,
-    "im"
-  );
-
-  return expression.exec(text)?.[1]?.trim() ?? "";
-}
-
-function extractSummary(
-  messages: ManagerMessage[],
-  summaryObject: Record<string, unknown>,
-  conversationObject: Record<string, unknown>,
-  fields: Record<string, string>
-): string {
-  const existingSummary =
-    asText(summaryObject.summary) ||
-    asText(summaryObject.shortSummary) ||
-    asText(summaryObject.conversationSummary) ||
-    asText(conversationObject.summary) ||
-    asText(conversationObject.shortSummary) ||
-    asText(conversationObject.conversationSummary);
-
-  if (existingSummary) {
-    return existingSummary.slice(0, 500);
-  }
-
-  const userMessages = messages
-    .filter((message) => message.role === "user")
-    .map((message) => {
-      let text = message.text;
-
-      if (fields.name) {
-        text = text.replace(
-          new RegExp(
-            fields.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
-            "gi"
-          ),
-          ""
-        );
-      }
-
-      text = text
-        .replace(
-          /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi,
-          ""
-        )
-        .replace(/(?:\+?\d[\d\s().-]{7,}\d)/g, "")
-        .replace(
-          /(?:фио|полное имя|имя клиента|имя|телефон|номер телефона)\s*[:：–—-]/gi,
-          ""
-        )
-        .replace(/\s+/g, " ")
-        .replace(/^[\s,;:.—-]+|[\s,;:.—-]+$/g, "")
-        .trim();
-
-      return text;
-    })
-    .filter((text) => text.length >= 8);
-
-  const uniqueMessages = [...new Set(userMessages)];
-
-  if (uniqueMessages.length === 0) {
-    return "Краткое резюме разговора пока не сформировано.";
-  }
-
-  return uniqueMessages.slice(0, 4).join(" ").slice(0, 500);
-}
-
-function isRelevantSubmission(
-  fields: Record<string, string>,
-  text: string,
-  hasSubmissionMarker: boolean
-): boolean {
-  if (fields.phone || fields.name) return true;
-  if (hasSubmissionMarker) return true;
-
-  return /заявк|оформить|оставить контакт|контактные данные|финансирован|продукт|заказ|обращени|резюм|кандидат|соискател|ваканси|resume|cv\b/i.test(
-    text
-  );
-}
-
-function toManagerRecord(
-  summary: ManagerConversationSummary,
-  detail: ManagerConversationDetail
-): ManagerRecord | null {
-  const messages: ManagerMessage[] = detail.messages
-    .map((message, index) => ({
-      id: asText(message.id) || `${summary.id}-${index}`,
-      role: asText(message.role) || "message",
-      text: asText(message.content) || asText(message.text),
-    }))
-    .filter((message) => message.text.length > 0);
-
-  const transcript = messages.map((message) => message.text).join("\n\n");
-
-  const fields: Record<string, string> = {
-    name: "",
-    phone: "",
-  };
-
-  readStructuredFields(summary, fields);
-  readStructuredFields(detail.conversation, fields);
-
-  for (const message of detail.messages) {
-    readStructuredFields(message, fields);
-    readStructuredFields(message.meta, fields);
-
-    const content = asText(message.content) || asText(message.text);
-    const jsonCandidate = content.match(/\{[\s\S]*\}/)?.[0];
-
-    if (jsonCandidate) {
-      try {
-        readStructuredFields(JSON.parse(jsonCandidate), fields);
-      } catch {
-      }
-    }
-  }
-
-  fields.name ||= readLabeledValue(transcript, [
-    "ФИО",
-    "Полное имя",
-    "Имя клиента",
-    "Имя",
-    "Name",
-    "Full name",
-  ]);
-
-  fields.phone ||= readLabeledValue(transcript, [
-    "Телефон",
-    "Номер телефона",
-    "Phone",
-    "Phone number",
-  ]);
-
-  if (!fields.phone) {
-    fields.phone =
-      transcript.match(/(?:\+?\d[\d\s().-]{7,}\d)/)?.[0]?.trim() ?? "";
-  }
-
-  const summaryObject = summary as Record<string, unknown>;
-  const conversationObject = detail.conversation as Record<string, unknown>;
-
-  const typeMarkers = [
-    summaryObject.type,
-    summaryObject.kind,
-    summaryObject.category,
-    summaryObject.leadType,
-    summaryObject.requestType,
-    conversationObject.type,
-    conversationObject.kind,
-    conversationObject.category,
-    conversationObject.leadType,
-    conversationObject.requestType,
-  ];
-
-  const leadStage =
-    detail.leadStage ||
-    asText(conversationObject.leadStage) ||
-    asText(summaryObject.leadStage);
-
-  const hasSubmissionMarker =
-    typeMarkers.some((value) =>
-      /application|resume|lead|request|заявк|резюм|анкета|обращен/i.test(
-        asText(value)
-      )
-    ) ||
-    /complete|completed|submitted|qualified|captured|ready|done|заверш|собран|заполн|готов|отправ|принят/i.test(
-      leadStage
-    );
-
-  
-  /*
-  if (!isRelevantSubmission(fields, transcript, hasSubmissionMarker)) {
-    return null;
-  }*/
-
+function toManagerRecord(lead: Lead): ManagerRecord {
   return {
-    id: summary.id,
-    name: fields.name || "Без имени",
-    phone: fields.phone,
-    summary: extractSummary(
-      messages,
-      summaryObject,
-      conversationObject,
-      fields
-    ),
+    id: String(lead.id),
+    name: (lead.full_name || "").trim() || "Без имени",
+    phone: (lead.phone || "").trim(),
+    summary: (lead.summary || "").trim() || "Резюме не передано.",
   };
 }
 
 async function loadRecords(signal: AbortSignal): Promise<ManagerRecord[]> {
-  const conversations = await listManagerConversations(signal);
-  const records: ManagerRecord[] = [];
-
-  let cursor = 0;
-
-  const workers = Array.from(
-    { length: Math.min(4, conversations.length) },
-    async () => {
-      while (cursor < conversations.length) {
-        const current = conversations[cursor++];
-
-        try {
-          const detail = await loadManagerConversation(current.id, signal);
-          const record = toManagerRecord(current, detail);
-
-          if (record) records.push(record);
-        } catch (error) {
-          if (signal.aborted) throw error;
-        }
-      }
-    }
-  );
-
-  await Promise.all(workers);
-
-  return records;
+  const leads = await listLeads(signal);
+  return leads.map(toManagerRecord);
 }
 
 function normalizeSearchValue(value: string): string {
@@ -555,8 +264,8 @@ export default function Manager() {
 
             <h2>Пока нет обращений</h2>
             <p>
-              Когда ассистент соберёт контактные данные клиента,
-              обращение появится здесь.
+              Когда клиент оставит заявку в чате, она появится здесь
+              вместе с кратким резюме диалога.
             </p>
           </div>
         )}

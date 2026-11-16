@@ -4,10 +4,15 @@ from fastapi.testclient import TestClient
 from storage import Storage
 
 
+def fake_answer(history, message):
+    return {"text": "Тестовый ответ консультанта", "sources": [], "timings": {}}
+
+
 @pytest.fixture
 def client(tmp_path, monkeypatch):
     import api
     monkeypatch.setattr(api, "store", Storage(str(tmp_path / "t.db")))
+    monkeypatch.setattr(api, "answer", fake_answer)
     return TestClient(api.app)
 
 

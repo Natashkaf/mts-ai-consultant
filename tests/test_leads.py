@@ -9,12 +9,24 @@ def store(tmp_path):
     return Storage(str(tmp_path / "test.db"))
 
 
+FAKE_SUMMARY = "Запрос: снизить счета за электроэнергию.\nСледующий шаг: уточнить ценовую категорию."
+
+
 @pytest.fixture
 def api(tmp_path, monkeypatch):
     import api as api_module
     s = Storage(str(tmp_path / "api.db"))
     monkeypatch.setattr(api_module, "store", s)
-    return TestClient(api_module.app), s
+    seen = []
+
+    def fake_summarize(history):
+        seen.append(history)
+        return FAKE_SUMMARY
+
+    monkeypatch.setattr(api_module, "summarize_dialog", fake_summarize)
+    client = TestClient(api_module.app)
+    client.summaries_requested = seen
+    return client, s
 
 
 def seeded(store):
@@ -86,7 +98,8 @@ def test_api_create_lead(api):
     assert r.status_code == 201
     data = r.json()
     assert data["phone"] == "+79001234567"
-    assert "Выросли счета" in data["summary"]
+    assert data["summary"] == FAKE_SUMMARY
+    assert client.summaries_requested[0][0]["content"] == "Выросли счета за электричество"
 
 
 def test_api_custom_summary_kept(api):

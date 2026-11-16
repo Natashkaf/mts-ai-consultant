@@ -283,14 +283,13 @@ class Storage:
 
         return [dict(r) for r in rows]
 
-    def create_lead(
+    def validate_lead(
         self,
         session_id: str,
         full_name: str,
         phone: str,
         company: str,
-        summary: str | None = None,
-    ) -> int:
+    ) -> tuple[str, str, str]:
         if not self.session_exists(session_id):
             raise NotFoundError(f"Сессия не найдена: {session_id}")
 
@@ -304,6 +303,19 @@ class Storage:
 
         if self.get_lead_by_session(session_id) is not None:
             raise ConflictError("Заявка для этой сессии уже есть")
+        return full_name, phone, company
+
+    def create_lead(
+        self,
+        session_id: str,
+        full_name: str,
+        phone: str,
+        company: str,
+        summary: str | None = None,
+    ) -> int:
+        full_name, phone, company = self.validate_lead(
+            session_id, full_name, phone, company
+        )
 
         summary = (
             (summary or "").strip()

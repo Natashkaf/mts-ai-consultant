@@ -53,8 +53,12 @@ async function request(path: string, init: RequestInit = {}): Promise<Response> 
     throw new ApiError(0, "network", "Network error");
   }
   if (!response.ok) {
-    const body = (await response.json().catch(() => null)) as { error?: { code?: string; message?: string } } | null;
-    throw new ApiError(response.status, body?.error?.code ?? "http_error", body?.error?.message ?? `HTTP ${response.status}`);
+    const body = (await response.json().catch(() => null)) as {
+      error?: { code?: string; message?: string };
+      detail?: unknown;
+    } | null;
+    const detail = typeof body?.detail === "string" ? body.detail : undefined;
+    throw new ApiError(response.status, body?.error?.code ?? "http_error", body?.error?.message ?? detail ?? `HTTP ${response.status}`);
   }
   return response;
 }
@@ -184,9 +188,29 @@ export interface LeadDetail extends Lead {
   }>;
 }
 
+export interface LeadInput {
+  session_id: string;
+  full_name: string;
+  phone: string;
+  company: string;
+}
+
 export async function listLeads(signal?: AbortSignal): Promise<Lead[]> {
   const response = await request("/leads", { signal });
-  return response.json();
+  const payload = (await response.json()) as unknown;
+  if (!Array.isArray(payload)) {
+    throw new ApiError(response.status, "invalid_response", "Сервер вернул обращения в неожиданном формате.");
+  }
+  return payload as Lead[];
+}
+
+export async function createLead(input: LeadInput, signal?: AbortSignal): Promise<Lead> {
+  const response = await request("/leads", { method: "POST", body: JSON.stringify(input), signal });
+  const lead = (await response.json().catch(() => null)) as Partial<Lead> | null;
+  if (!lead || typeof lead.id !== "number" || !lead.summary?.trim()) {
+    throw new ApiError(response.status, "invalid_response", "Сервер не подтвердил сохранение заявки.");
+  }
+  return lead as Lead;
 }
 
 export async function loadLead(

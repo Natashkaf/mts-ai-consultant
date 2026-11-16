@@ -11,6 +11,7 @@ import {
 } from "react";
 import InputOrbs from "./InputOrbs";
 import AssistantMascot, { type MascotEmotion } from "./AssistantMascot";
+import LeadRequest from "./LeadRequest";
 import { assistantProvider } from "../services/provider";
 import type { AssistantProvider, ChatMessage } from "../types/types";
 import { useAssistantChat } from "../hooks/useAssistantChat";
@@ -153,6 +154,8 @@ export default function Assistant({
     useAssistantChat(provider, conversationId);
   const [draft, setDraft] = useState("");
   const [showScrollToBottom, setShowScrollToBottom] = useState(false);
+  const [leadOpen, setLeadOpen] = useState(false);
+  const [leadSentPhone, setLeadSentPhone] = useState<string | null>(null);
 
   const historyRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -232,7 +235,12 @@ export default function Assistant({
   useEffect(() => {
     if (!isAtBottomRef.current) return;
     scrollToLatest();
-  }, [messages, status, scrollToLatest]);
+  }, [messages, status, leadOpen, leadSentPhone, scrollToLatest]);
+
+  const openLeadForm = () => {
+    isAtBottomRef.current = true;
+    setLeadOpen(true);
+  };
 
   useLayoutEffect(() => {
     const el = inputRef.current;
@@ -243,8 +251,10 @@ export default function Assistant({
   }, [draft]);
 
   useEffect(() => {
-  setDraft("");
-}, [conversationId]);
+    setDraft("");
+    setLeadOpen(false);
+    setLeadSentPhone(null);
+  }, [conversationId]);
 
   const submit = () => {
     if (send(draft)) {
@@ -333,6 +343,33 @@ export default function Assistant({
               </button>
             </div>
           )}
+
+          {leadOpen && leadSentPhone === null && conversationId && (
+            <div className="assistant-message assistant-message--assistant">
+              <div className="assistant-message-content assistant-lead-wrap">
+                <LeadRequest
+                  conversationId={conversationId}
+                  onCancel={() => setLeadOpen(false)}
+                  onSent={(phone) => {
+                    setLeadSentPhone(phone);
+                    setLeadOpen(false);
+                  }}
+                />
+              </div>
+            </div>
+          )}
+
+          {leadSentPhone !== null && (
+            <div className="assistant-message assistant-message--assistant">
+              <div className="assistant-message-content">
+                <div className="assistant-message-bubble assistant-lead-done" role="status">
+                  {leadSentPhone
+                    ? `Заявка передана менеджеру вместе с кратким резюме диалога. Менеджер свяжется с вами по номеру ${leadSentPhone}.`
+                    : "Заявка по этому диалогу уже передана менеджеру."}
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
@@ -392,7 +429,17 @@ export default function Assistant({
           </button>
         </form>
 
-        <p className="assistant-disclaimer">Ассистент может ошибаться. Проверяйте важную информацию.</p>
+        <p className="assistant-disclaimer">
+          Ассистент может ошибаться. Проверяйте важную информацию.
+          {started && conversationId && !leadOpen && leadSentPhone === null && (
+            <>
+              {" "}
+              <button type="button" className="assistant-lead-open" onClick={openLeadForm} disabled={waiting}>
+                Оставить заявку
+              </button>
+            </>
+          )}
+        </p>
       </div>
     </main>
   );
