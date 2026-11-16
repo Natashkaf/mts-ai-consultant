@@ -142,10 +142,15 @@ function getNearestTextOffset(
 
 interface AssistantProps {
   provider?: AssistantProvider;
+  conversationId: string | null;
 }
 
-export default function Assistant({ provider = assistantProvider }: AssistantProps) {
-  const { messages, status, error, send, retry } = useAssistantChat(provider);
+export default function Assistant({
+  provider = assistantProvider,
+  conversationId,
+}: AssistantProps) {
+  const { messages, status, error, send, retry } =
+    useAssistantChat(provider, conversationId);
   const [draft, setDraft] = useState("");
   const [showScrollToBottom, setShowScrollToBottom] = useState(false);
 
@@ -158,7 +163,8 @@ export default function Assistant({ provider = assistantProvider }: AssistantPro
 
   const started = messages.length > 0;
   const waiting = status === "waiting";
-  const canSend = draft.trim().length > 0 && !waiting;
+  const canSend =
+  Boolean(conversationId) && draft.trim().length > 0 && !waiting;
 
   const latestMessage = messages[messages.length - 1];
   const mascotMessageId = latestMessage?.role === "assistant" ? latestMessage.id : null;
@@ -235,6 +241,10 @@ export default function Assistant({ provider = assistantProvider }: AssistantPro
     el.style.height = "auto";
     el.style.height = `${el.scrollHeight}px`;
   }, [draft]);
+
+  useEffect(() => {
+  setDraft("");
+}, [conversationId]);
 
   const submit = () => {
     if (send(draft)) {

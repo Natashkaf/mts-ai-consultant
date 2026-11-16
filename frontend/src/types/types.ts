@@ -79,5 +79,9 @@ export interface ReplyOptions {
 }
 
 export interface AssistantProvider {
-  reply(history: ChatMessage[], options: ReplyOptions): Promise<string>;
+  reply(
+    conversationId: string,
+    history: ChatMessage[],
+    options: ReplyOptions
+  ): Promise<string>;
 }

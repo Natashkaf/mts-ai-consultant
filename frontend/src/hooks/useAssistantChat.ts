@@ -1,11 +1,19 @@
+
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { AssistantProvider, AssistantStatus, ChatMessage } from "../types/types";
+import type {
+  AssistantProvider,
+  AssistantStatus,
+  ChatMessage,
+} from "../types/types";
 import { httpApi } from "../services/api";
 
 const ERROR_TEXT =
   "Не удалось получить ответ. Проверьте соединение и повторите попытку.";
 
-export function useAssistantChat(provider: AssistantProvider) {
+export function useAssistantChat(
+  provider: AssistantProvider,
+  conversationId: string | null
+) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [status, setStatus] = useState<AssistantStatus>("idle");
   const [error, setError] = useState<string | null>(null);
@@ -13,15 +21,63 @@ export function useAssistantChat(provider: AssistantProvider) {
   const messagesRef = useRef<ChatMessage[]>([]);
   const controllerRef = useRef<AbortController | null>(null);
   const counterRef = useRef(0);
+  const loadingRef = useRef(false);
 
   const commit = useCallback((next: ChatMessage[]) => {
     messagesRef.current = next;
     setMessages(next);
   }, []);
 
+  // Загружаем сообщения при выборе диалога
+  useEffect(() => {
+    controllerRef.current?.abort();
+
+    const controller = new AbortController();
+    controllerRef.current = controller;
+
+    commit([]);
+    setStatus("idle");
+    setError(null);
+
+    if (!conversationId) {
+      loadingRef.current = false;
+      return () => controller.abort();
+    }
+
+    loadingRef.current = true;
+
+    httpApi
+      .load(conversationId, controller.signal)
+      .then((detail) => {
+        if (controller.signal.aborted) return;
+
+        commit(detail.messages);
+        setStatus(detail.messages.length > 0 ? "received" : "idle");
+      })
+      .catch(() => {
+        if (controller.signal.aborted) return;
+
+        setError("Не удалось загрузить историю диалога.");
+        setStatus("failed");
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          loadingRef.current = false;
+        }
+      });
+
+    return () => {
+      controller.abort();
+      loadingRef.current = false;
+    };
+  }, [conversationId, commit]);
+
   const request = useCallback(
     async (history: ChatMessage[]) => {
+      if (!conversationId) return;
+
       controllerRef.current?.abort();
+
       const controller = new AbortController();
       controllerRef.current = controller;
 
@@ -29,70 +85,88 @@ export function useAssistantChat(provider: AssistantProvider) {
       setError(null);
 
       try {
-        const text = await provider.reply(history, { signal: controller.signal });
+        const text = await provider.reply(
+          conversationId,
+          history,
+          { signal: controller.signal }
+        );
+
         if (controller.signal.aborted) return;
-        commit([
+
+        const next = [
           ...messagesRef.current,
-          { id: `m-${++counterRef.current}`, role: "assistant", text, sentAt: Date.now() },
-        ]);
+          {
+            id: `m-${++counterRef.current}`,
+            role: "assistant" as const,
+            text,
+            sentAt: Date.now(),
+          },
+        ];
+
+        commit(next);
         setStatus("received");
 
-        // После ответа — перезагружаем историю с бэкенда (чтобы сохранить порядок и id)
-        const savedId = localStorage.getItem("assistant.sessionId");
-        if (savedId) {
-          try {
-            const detail = await httpApi.load(savedId);
+        try {
+          const detail = await httpApi.load(
+            conversationId,
+            controller.signal
+          );
+
+          if (!controller.signal.aborted) {
             commit(detail.messages);
-          } catch {
-            // игнорируем
           }
+        } catch {
         }
       } catch {
         if (controller.signal.aborted) return;
+
         setError(ERROR_TEXT);
         setStatus("failed");
       }
     },
-    [provider, commit]
+    [conversationId, provider, commit]
   );
 
   const send = useCallback(
     (raw: string) => {
       const text = raw.trim();
-      if (!text || status === "waiting") return false;
+
+      if (
+        !conversationId ||
+        !text ||
+        status === "waiting" ||
+        loadingRef.current
+      ) {
+        return false;
+      }
 
       const next: ChatMessage[] = [
         ...messagesRef.current,
-        { id: `m-${++counterRef.current}`, role: "user", text, sentAt: Date.now() },
+        {
+          id: `m-${++counterRef.current}`,
+          role: "user",
+          text,
+          sentAt: Date.now(),
+        },
       ];
+
       commit(next);
       void request(next);
+
       return true;
     },
-    [request, commit, status]
+    [conversationId, status, request, commit]
   );
 
   const retry = useCallback(() => {
-    if (status !== "failed") return;
+    if (!conversationId || status !== "failed") return;
+
     void request(messagesRef.current);
-  }, [request, status]);
+  }, [conversationId, status, request]);
 
-  // 1. При монтировании — восстанавливаем историю из бэкенда
   useEffect(() => {
-    const savedId = localStorage.getItem("assistant.sessionId");
-    if (!savedId) return;
-    httpApi
-      .load(savedId)
-      .then((detail) => {
-        commit(detail.messages);
-        setStatus("received");
-      })
-      .catch(() => {
-        localStorage.removeItem("assistant.sessionId");
-      });
-  }, [commit]);
-
-  useEffect(() => () => controllerRef.current?.abort(), []);
+    return () => controllerRef.current?.abort();
+  }, []);
 
   return { messages, status, error, send, retry };
 }

@@ -80,7 +80,9 @@ if (currentPath === "/manager") {
             </header>
 
             <AppLayout>
-              <Assistant />
+              {(conversationId) => (
+                <Assistant conversationId={conversationId} />
+              )}
             </AppLayout>
           </div>
         </React.StrictMode>

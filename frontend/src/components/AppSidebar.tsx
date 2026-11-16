@@ -1,4 +1,6 @@
 import { useEffect, useRef, type ReactNode } from "react";
+import type { ConversationSummary } from "../types/types";
+
 
 interface AppSidebarProps {
   compact: boolean;
@@ -9,6 +11,12 @@ interface AppSidebarProps {
   onNewChat: () => void;
   settingsOpen: boolean;
   onToggleSettings: () => void;
+  onToggleHistory: () => void;
+  historyOpen: boolean;
+  conversations: ConversationSummary[];
+  activeConversationId: string | null;
+  onSelectConversation: (id: string) => void;
+  historyLoading: boolean;
 }
 
 interface NavItem {
@@ -17,7 +25,7 @@ interface NavItem {
   icon: ReactNode;
   current?: boolean;
   essential?: boolean;
-  action?: "settings";
+  action?: "settings" | "history";
 }
 
 const stroke = {
@@ -50,6 +58,7 @@ const NAV_ITEMS: NavItem[] = [
     id: "history",
     label: "История",
     essential: true,
+    action: "history",
     icon: (
       <Icon>
         <circle cx="12" cy="12" r="9" {...stroke} />
@@ -61,6 +70,7 @@ const NAV_ITEMS: NavItem[] = [
     id: "settings",
     label: "Настройки",
     action: "settings",
+
     icon: (
       <Icon>
         <path d="M4 7h8M20 7h-2M4 17h2M20 17h-8" {...stroke} />
@@ -71,7 +81,22 @@ const NAV_ITEMS: NavItem[] = [
   },
 ];
 
-export default function AppSidebar({ compact, collapsed, open, onToggle, onClose, onNewChat, settingsOpen, onToggleSettings }: AppSidebarProps) {
+export default function AppSidebar({
+  compact,
+  collapsed,
+  open,
+  onToggle,
+  onClose,
+  onNewChat,
+  settingsOpen,
+  onToggleSettings,
+  onToggleHistory,
+  historyOpen,
+  conversations,
+  activeConversationId,
+  onSelectConversation,
+  historyLoading,
+}: AppSidebarProps) {
   const asideRef = useRef<HTMLElement>(null);
   const iconOnly = !compact && collapsed;
   const hidden = compact && !open;
@@ -157,14 +182,58 @@ export default function AppSidebar({ compact, collapsed, open, onToggle, onClose
                 className="assistant-sidebar-item"
                 aria-current={item.current ? "page" : undefined}
                 aria-haspopup={item.action ? "dialog" : undefined}
-                aria-expanded={item.action === "settings" ? settingsOpen : undefined}
-                onClick={item.action === "settings" ? onToggleSettings : undefined}
+                aria-expanded={
+                  item.action === "settings"
+                    ? settingsOpen
+                    : item.action === "history"
+                      ? historyOpen
+                      : undefined
+                }
+                onClick={
+                  item.action === "settings"
+                    ? onToggleSettings
+                    : item.action === "history"
+                      ? onToggleHistory
+                      : undefined
+                }
                 title={iconOnly ? item.label : undefined}
               >
                 {item.icon}
                 <span className="assistant-sidebar-label">{item.label}</span>
-              </button>
-            </li>
+                          </button>
+
+            {item.action === "history" && historyOpen && !iconOnly && (
+              <div className="assistant-history-list">
+                {historyLoading ? (
+                  <div className="assistant-history-empty">
+                    Загрузка истории...
+                  </div>
+                ) : conversations.length === 0 ? (
+                  <div className="assistant-history-empty">
+                    История пока пуста
+                  </div>
+                ) : (
+                  conversations.map((conversation) => (
+                    <button
+                      key={conversation.id}
+                      type="button"
+                      className="assistant-history-item"
+                      data-active={
+                        conversation.id === activeConversationId
+                      }
+                      title={conversation.title}
+                      onClick={() => {
+                        onSelectConversation(conversation.id);
+                        if (compact) onClose();
+                      }}
+                    >
+                      <span>{conversation.title || "Новый чат"}</span>
+                    </button>
+                  ))
+                )}
+              </div>
+            )}
+          </li>
           ))}
         </ul>
       </nav>

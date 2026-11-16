@@ -1,3 +1,4 @@
+
 import time
 import json
 from datetime import datetime
@@ -9,6 +10,7 @@ from starlette.middleware.cors import CORSMiddleware
 
 from consultant import answer
 from storage import ConflictError, NotFoundError, Storage
+
 
 app = FastAPI(title="Energytool consultant")
 
@@ -35,8 +37,10 @@ class LeadRequest(BaseModel):
     company: str
     summary: str | None = None
 
+
 class LeadStatusUpdate(BaseModel):
     status: str
+
 
 class UpdateResponse(BaseModel):
     id: int
@@ -47,6 +51,7 @@ class UpdateResponse(BaseModel):
     summary: str
     status: str
     created_at: datetime
+
 
 @app.get("/health")
 def health():
@@ -67,6 +72,7 @@ def list_sessions():
 def get_session(session_id: str):
     if not store.session_exists(session_id):
         raise HTTPException(status_code=404, detail="Сессия не найдена")
+
     return {
         "session_id": session_id,
         "messages": store.get_history(session_id),
@@ -78,6 +84,7 @@ def get_session(session_id: str):
 def chat(req: ChatRequest):
     if not store.session_exists(req.session_id):
         raise HTTPException(status_code=404, detail="Сессия не найдена")
+
     if not req.message.strip():
         raise HTTPException(status_code=422, detail="Пустое сообщение")
 
@@ -104,7 +111,11 @@ def chat(req: ChatRequest):
 def create_lead(req: LeadRequest):
     try:
         lead_id = store.create_lead(
-            req.session_id, req.full_name, req.phone, req.company, req.summary
+            req.session_id,
+            req.full_name,
+            req.phone,
+            req.company,
+            req.summary,
         )
     except NotFoundError as e:
         raise HTTPException(status_code=404, detail=str(e))
@@ -112,6 +123,7 @@ def create_lead(req: LeadRequest):
         raise HTTPException(status_code=409, detail=str(e))
     except ValueError as e:
         raise HTTPException(status_code=422, detail=str(e))
+
     return store.get_lead(lead_id)
 
 
@@ -123,30 +135,39 @@ def list_leads():
 @app.get("/leads/{lead_id}")
 def get_lead(lead_id: int):
     lead = store.get_lead(lead_id)
+
     if lead is None:
         raise HTTPException(status_code=404, detail="Заявка не найдена")
-    return {**lead, "messages": store.get_history(lead["session_id"])}
+
+    return {
+        **lead,
+        "messages": store.get_history(lead["session_id"]),
+    }
+
 
 @app.patch("/leads/{lead_id}", response_model=UpdateResponse)
 def update_lead(lead_id: int, req: LeadStatusUpdate):
     try:
         updated_lead = store.update_lead_status(lead_id, req.status)
+
         if updated_lead is None:
             raise HTTPException(status_code=404, detail="Заявка не найдена")
+
         return updated_lead
+
     except ValueError as e:
         raise HTTPException(status_code=422, detail=str(e))
-
 
 
 @app.get("/conversations")
 def list_conversations():
     sessions = store.list_sessions()
+
     return {
         "conversations": [
             {
                 "id": s["id"],
-                "title": "Диалог",
+                "title": s["title"],
                 "createdAt": s["created_at"],
                 "updatedAt": s["created_at"],
                 "hasLead": bool(s["has_lead"]),
@@ -155,21 +176,40 @@ def list_conversations():
         ]
     }
 
+
 @app.post("/conversations")
 def create_conversation():
     session_id = store.create_session()
-    return {"conversation": {"id": session_id, "title": "Новый диалог", "createdAt": ""}}
+
+    return {
+        "conversation": {
+            "id": session_id,
+            "title": "Новый диалог",
+            "createdAt": "",
+        }
+    }
 
 
 @app.get("/conversations/{conversation_id}")
 def get_conversation(conversation_id: str):
     if not store.session_exists(conversation_id):
         raise HTTPException(status_code=404, detail="Сессия не найдена")
+
     messages = store.get_history(conversation_id)
+
     return {
-        "conversation": {"id": conversation_id, "title": "Диалог", "createdAt": ""},
+        "conversation": {
+            "id": conversation_id,
+            "title": store.get_session_title(conversation_id),
+            "createdAt": "",
+        },
         "messages": [
-            {"id": str(i), "role": m["role"], "content": m["content"], "createdAt": ""}
+            {
+                "id": str(i),
+                "role": m["role"],
+                "content": m["content"],
+                "createdAt": m["created_at"],
+            }
             for i, m in enumerate(messages)
         ],
         "hasMore": False,
@@ -181,29 +221,37 @@ def get_conversation(conversation_id: str):
 async def send_message_stream(conversation_id: str, body: dict):
     if not store.session_exists(conversation_id):
         raise HTTPException(status_code=404, detail="Сессия не найдена")
+
     user_message = body.get("content") or body.get("text", "")
-    if not user_message.strip():
+
+    if not isinstance(user_message, str) or not user_message.strip():
         raise HTTPException(status_code=422, detail="Пустое сообщение")
 
     history = store.get_history(conversation_id)
     result = answer(history, user_message)
+
     store.add_message(conversation_id, "user", user_message)
     store.add_message(conversation_id, "assistant", result["text"])
+
+    title = store.get_session_title(conversation_id)
 
     async def event_stream():
         yield (
             "event: user\n"
             f"data: {json.dumps({'message': {'id': '0', 'role': 'user', 'content': user_message, 'createdAt': ''}})}\n\n"
         )
+
         yield (
             "event: token\n"
             f"data: {json.dumps({'text': result['text']})}\n\n"
         )
+
         yield (
             "event: done\n"
-            f"data: {json.dumps({'message': {'id': '1', 'role': 'assistant', 'content': result['text'], 'createdAt': ''}, 'conversation': {'id': conversation_id, 'title': 'Диалог', 'createdAt': ''}})}\n\n"
+            f"data: {json.dumps({'message': {'id': '1', 'role': 'assistant', 'content': result['text'], 'createdAt': ''}, 'conversation': {'id': conversation_id, 'title': title, 'createdAt': ''}})}\n\n"
         )
 
-    return StreamingResponse(event_stream(), media_type="text/event-stream")
-
-
+    return StreamingResponse(
+        event_stream(),
+        media_type="text/event-stream",
+    )

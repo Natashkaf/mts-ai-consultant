@@ -1,9 +1,10 @@
+
 import type { AssistantProvider } from "../types/types";
 
 const DELAY_MS = 900;
 
 export const mockProvider: AssistantProvider = {
-  reply(history, { signal }) {
+  reply(_conversationId, history, { signal }) {
     return new Promise<string>((resolve, reject) => {
       const last = history[history.length - 1]?.text ?? "";
 
@@ -12,6 +13,7 @@ export const mockProvider: AssistantProvider = {
           reject(new Error("Mock provider: simulated failure"));
           return;
         }
+
         resolve(
           "Это демонстрационный ответ: ассистент пока не подключён к ИИ-сервису.\n\n" +
             `Ваш вопрос: «${last}»`
@@ -26,6 +28,11 @@ export const mockProvider: AssistantProvider = {
         },
         { once: true }
       );
+
+      if (signal.aborted) {
+        clearTimeout(timer);
+        reject(new DOMException("Aborted", "AbortError"));
+      }
     });
   },
 };
